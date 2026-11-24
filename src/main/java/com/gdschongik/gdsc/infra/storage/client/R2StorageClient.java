@@ -106,7 +106,7 @@ public class R2StorageClient {
         try {
             return presignAction.get();
         } catch (SdkException e) {
-            log.error("R2 presigned URL 서명에 실패했습니다.", e);
+            log.error("[R2StorageClient] R2 presigned URL 서명에 실패했습니다.", e);
             throw new CustomException(STORAGE_PRESIGN_FAILED);
         }
     }
