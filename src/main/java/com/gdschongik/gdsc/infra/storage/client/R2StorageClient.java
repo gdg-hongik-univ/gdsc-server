@@ -1,14 +1,13 @@
 package com.gdschongik.gdsc.infra.storage.client;
 
-import static com.gdschongik.gdsc.global.common.constant.StorageConstant.*;
 import static com.gdschongik.gdsc.global.exception.ErrorCode.*;
 
+import com.gdschongik.gdsc.domain.common.vo.ObjectKey;
 import com.gdschongik.gdsc.global.exception.CustomException;
 import com.gdschongik.gdsc.global.property.R2StorageProperty;
 import com.gdschongik.gdsc.infra.storage.dto.PresignedUrlDto;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +17,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.InvalidMimeTypeException;
 import org.springframework.util.MimeType;
 import org.springframework.util.MimeTypeUtils;
-import org.springframework.util.StringUtils;
 import software.amazon.awssdk.awscore.presigner.PresignedRequest;
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
@@ -36,21 +34,16 @@ public class R2StorageClient {
     private final R2StorageProperty r2StorageProperty;
 
     /**
-     * 도메인 이름과 새 UUID로 object key를 만들고, 해당 key에 대한 업로드(PUT) URL을 발급합니다.
-     * 호출하는 서비스는 {@code member}처럼 도메인 패키지 이름을 {@code path}로 전달합니다.
+     * 전달받은 object key에 대한 업로드(PUT) URL을 발급합니다.
      * 클라이언트는 반환된 requiredHeaders의 Content-Type으로 파일 원문을 PUT 해야 합니다.
      */
-    public PresignedUrlDto generateUploadUrl(String path, String contentType) {
-        if (!StringUtils.hasText(path)) {
-            throw new CustomException(STORAGE_INVALID_PATH);
-        }
-
-        String objectKey = path + OBJECT_KEY_DELIMITER + UUID.randomUUID();
+    public PresignedUrlDto generateUploadUrl(ObjectKey objectKey, String contentType) {
+        String key = requireObjectKeyValue(objectKey);
         String validContentType = normalizeContentType(contentType);
 
         PutObjectRequest putObjectRequest = PutObjectRequest.builder()
                 .bucket(r2StorageProperty.getBucket())
-                .key(objectKey)
+                .key(key)
                 .contentType(validContentType)
                 .build();
         PutObjectPresignRequest presignRequest = PutObjectPresignRequest.builder()
@@ -58,25 +51,25 @@ public class R2StorageClient {
                 .putObjectRequest(putObjectRequest)
                 .build();
 
-        return toPresignedUrlDto(objectKey, presign(() -> s3Presigner.presignPutObject(presignRequest)));
+        return toPresignedUrlDto(key, presign(() -> s3Presigner.presignPutObject(presignRequest)));
     }
 
     /**
      * 업로드 URL 발급 시 반환된 object key를 그대로 사용하여 다운로드(GET) URL을 발급합니다.
      */
-    public PresignedUrlDto generateDownloadUrl(String objectKey) {
-        validateObjectKey(objectKey);
+    public PresignedUrlDto generateDownloadUrl(ObjectKey objectKey) {
+        String key = requireObjectKeyValue(objectKey);
 
         GetObjectRequest getObjectRequest = GetObjectRequest.builder()
                 .bucket(r2StorageProperty.getBucket())
-                .key(objectKey)
+                .key(key)
                 .build();
         GetObjectPresignRequest presignRequest = GetObjectPresignRequest.builder()
                 .signatureDuration(r2StorageProperty.getDownloadUrlTtl())
                 .getObjectRequest(getObjectRequest)
                 .build();
 
-        return toPresignedUrlDto(objectKey, presign(() -> s3Presigner.presignGetObject(presignRequest)));
+        return toPresignedUrlDto(key, presign(() -> s3Presigner.presignGetObject(presignRequest)));
     }
 
     private String normalizeContentType(String contentType) {
@@ -96,10 +89,11 @@ public class R2StorageClient {
         return mimeType.toString();
     }
 
-    private void validateObjectKey(String objectKey) {
-        if (objectKey == null || objectKey.isBlank()) {
+    private String requireObjectKeyValue(ObjectKey objectKey) {
+        if (objectKey == null) {
             throw new CustomException(STORAGE_INVALID_OBJECT_KEY);
         }
+        return objectKey.value();
     }
 
     private <T extends PresignedRequest> T presign(Supplier<T> presignAction) {
