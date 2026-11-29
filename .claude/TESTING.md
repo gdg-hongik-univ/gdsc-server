@@ -350,7 +350,7 @@ class OrderServiceTest extends IntegrationTest {
 R2 응답도 `doStubTemplate()` 또는 각 테스트의 given 단계에서 설정합니다. `expectedUpload`는 해당 테스트가 준비한 `PresignedUrlDto`입니다.
 
 ```java
-when(r2StorageClient.generateUploadUrl("member", "image/png")).thenReturn(expectedUpload);
+when(r2StorageClient.generateUploadUrl(any(ObjectKey.class), eq("image/png"))).thenReturn(expectedUpload);
 ```
 
 > R2 테스트 설정과 서명기 초기화에 관한 자세한 내용은 [STORAGE.md의 테스트](STORAGE.md#테스트)를 참고하세요.

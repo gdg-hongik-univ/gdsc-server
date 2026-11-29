@@ -10,7 +10,9 @@
 |------|------|
 | 스토리지 | Cloudflare R2 (S3 호환 API) |
 | SDK | AWS SDK for Java v2 `software.amazon.awssdk:s3` (BOM `2.55.11`) |
-| 공통 Bean | `infra/storage/client/R2StorageClient` |
+| 키 생성 Bean | `infra/storage/key/UUIDObjectKeyGenerator` (`ObjectKeyGenerator` 구현) |
+| 키 값 객체 | `domain/common/vo/ObjectKey` |
+| URL 발급 Bean | `infra/storage/client/R2StorageClient` |
 | 반환 DTO | `infra/storage/dto/PresignedUrlDto` |
 | 설정 파일 | `application-storage.yml` (`storage.r2.*`) |
 | `S3Presigner` 구성 | `global/config/R2StorageConfig` |
@@ -21,12 +23,12 @@
 ### 책임 범위
 
 1. 비즈니스 서비스가 파일 작업 권한을 확인합니다.
-2. 서비스가 공통 Bean에 도메인 이름과 Content-Type을 전달합니다.
-3. Bean이 UUID를 포함한 object key를 만들고 업로드 URL과 함께 반환합니다.
+2. 서비스가 `StorageConstant`의 도메인 접두사를 `ObjectKeyGenerator`에 전달해 새 키를 생성합니다.
+3. 서비스가 `ObjectKey`와 Content-Type을 `R2StorageClient`에 전달해 업로드 URL을 발급받습니다.
 4. 서비스가 반환 DTO를 응답에 포함하고, 클라이언트가 R2에 직접 PUT 합니다.
-5. 다운로드 시 서비스가 보관한 object key로 Bean을 호출하고 GET URL을 응답에 포함합니다.
+5. 다운로드 시 서비스가 보관한 문자열을 `ObjectKey`로 변환해 `R2StorageClient`를 호출하고 GET URL을 응답에 포함합니다.
 
-Bean은 특정 도메인, 로그인 사용자, HTTP 요청 컨텍스트, DB에 의존하지 않습니다.
+두 Bean은 로그인 사용자, HTTP 요청 컨텍스트, DB에 의존하지 않습니다.
 **파일별 권한 검사, 허용 업로드 경로, 파일 종류 및 크기 정책은 호출하는 서비스의 책임입니다.**
 
 현재 구현에 포함하지 않는 항목은 다음과 같습니다.
@@ -102,24 +104,28 @@ storage:
 ### 메서드
 
 ```java
-public PresignedUrlDto generateUploadUrl(String path, String contentType);
+// ObjectKeyGenerator
+ObjectKey generate(String prefix);
 
-public PresignedUrlDto generateDownloadUrl(String objectKey);
+// R2StorageClient
+public PresignedUrlDto generateUploadUrl(ObjectKey objectKey, String contentType);
+
+public PresignedUrlDto generateDownloadUrl(ObjectKey objectKey);
 ```
 
-도메인 서비스는 `R2StorageClient`를 생성자 주입으로 사용합니다.
+도메인 서비스는 `ObjectKeyGenerator`와 `R2StorageClient`를 생성자 주입으로 사용합니다.
 
 ### 업로드 key 규칙
 
-업로드한 객체는 도메인 폴더 바로 아래에 둡니다. 호출하는 서비스는 `path`에 `domain` 하위의 패키지 이름 하나를 전달합니다. 공통 Bean은 이름에 `/`와 새 UUID를 붙여 `{도메인명}/{UUID}` 형식의 object key를 만듭니다.
+업로드한 객체는 도메인 접두사로 묶습니다. 도메인에서 키 생성기를 처음 사용할 때 `StorageConstant`에 해당 접두사 상수를 추가합니다. `UUIDObjectKeyGenerator`는 접두사에 `/`와 새 UUID를 붙여 `{도메인명}/{UUID}` 형식의 키를 만듭니다.
 
-| 도메인 이름 | 결과 key |
-|-----------|----------|
-| `member` | `member/550e8400-e29b-41d4-a716-446655440000` |
-| `study` | `study/b31174ff-1d47-4877-b47a-7f5d53aac9f9` |
-| `event` | `event/7cb0419b-503a-421d-b96c-44a2d99871ee` |
+예를 들어 회원 업로드 기능을 추가할 때 다음 상수를 정의하면 `member/550e8400-e29b-41d4-a716-446655440000` 같은 키를 만들 수 있습니다.
 
-다운로드는 업로드 때 반환된 object key를 그대로 받습니다. `null`과 공백뿐인 값만 거부하며 정규화, UUID 생성, 확장자 변경을 하지 않습니다.
+```java
+public static final String MEMBER_OBJECT_KEY_PREFIX = "member";
+```
+
+`ObjectKey`는 `null`과 공백뿐인 값을 거부합니다. `R2StorageClient`는 받은 키의 문자열 전체를 그대로 서명에 사용합니다.
 
 ### Content-Type 규칙
 
@@ -141,7 +147,7 @@ public record PresignedUrlDto(
 
 | 필드 | 설명 |
 |------|------|
-| `objectKey` | PUT은 새로 생성한 key, GET은 입력한 key |
+| `objectKey` | 서명에 사용한 전체 키 문자열 |
 | `url` | SDK가 생성한 URL 문자열. host, path, query를 수정하지 않습니다. |
 | `method` | `PUT` 또는 `GET` |
 | `expiresAt` | SDK가 계산한 만료 시각. JSON에서 ISO 8601 문자열로 직렬화됩니다. |
@@ -153,8 +159,8 @@ public record PresignedUrlDto(
 
 | ErrorCode | HTTP 상태 | 조건 |
 |-----------|-----------|------|
-| `STORAGE_INVALID_PATH` | 400 | 업로드 도메인 이름이 비어 있음 |
-| `STORAGE_INVALID_OBJECT_KEY` | 400 | 다운로드 key 누락 또는 공백 |
+| `STORAGE_INVALID_PATH` | 400 | 생성기에 전달한 접두사가 비어 있거나 `/`를 포함함 |
+| `STORAGE_INVALID_OBJECT_KEY` | 400 | PUT 또는 GET에 사용할 키가 누락되었거나 공백뿐임 |
 | `STORAGE_INVALID_CONTENT_TYPE` | 400 | 업로드 Content-Type 누락 또는 잘못된 형식 |
 | `STORAGE_PRESIGN_FAILED` | 500 | 입력 검증 이후 SDK 서명 과정에서 `SdkException` 발생 |
 
@@ -167,16 +173,16 @@ public record PresignedUrlDto(
 ### 기본 흐름
 
 ```java
-// 서비스 생성자로 R2StorageClient를 주입받았다고 가정한다.
 // 호출 전에 파일 업로드 권한을 확인한다.
-PresignedUrlDto upload = r2StorageClient.generateUploadUrl("member", "image/png");
+ObjectKey uploadKey = objectKeyGenerator.generate(MEMBER_OBJECT_KEY_PREFIX);
+PresignedUrlDto upload = r2StorageClient.generateUploadUrl(uploadKey, "image/png");
 
 // upload를 응답 DTO에 포함하면 클라이언트가 직접 PUT할 수 있다.
 // 생성된 objectKey는 향후 도메인 로직에서 별도로 보관한다.
-String objectKey = upload.objectKey();
+String storedKey = upload.objectKey();
 
 // 파일을 조회할 권한을 검사한 뒤 다운로드 URL을 발급한다.
-String downloadUrl = r2StorageClient.generateDownloadUrl(objectKey).url();
+String downloadUrl = r2StorageClient.generateDownloadUrl(new ObjectKey(storedKey)).url();
 ```
 
 ### DTO 전체를 응답에 포함
@@ -191,12 +197,14 @@ public record AvatarUploadUrlResponse(PresignedUrlDto upload) {}
 public class MemberAvatarService {
 
     private final MemberUtil memberUtil;
+    private final ObjectKeyGenerator objectKeyGenerator;
     private final R2StorageClient r2StorageClient;
 
     public AvatarUploadUrlResponse createAvatarUploadUrl(String contentType) {
         memberUtil.getCurrentMember();
         // 허용 파일 종류 등 도메인 정책은 서비스에서 검사한다.
-        return new AvatarUploadUrlResponse(r2StorageClient.generateUploadUrl("member", contentType));
+        ObjectKey key = objectKeyGenerator.generate(MEMBER_OBJECT_KEY_PREFIX);
+        return new AvatarUploadUrlResponse(r2StorageClient.generateUploadUrl(key, contentType));
     }
 }
 ```
@@ -227,7 +235,7 @@ public record MemberProfileResponse(Long memberId, String name, String avatarUrl
 
 // 서비스: 조회 권한을 확인한 뒤 보관 중인 object key로 URL을 새로 발급한다.
 String avatarUrl = r2StorageClient
-        .generateDownloadUrl(member.getAvatarObjectKey())
+        .generateDownloadUrl(new ObjectKey(member.getAvatarObjectKey()))
         .url();
 return MemberProfileResponse.of(member, avatarUrl);
 ```
@@ -396,12 +404,15 @@ class R2DevSmokeCheck {
         new ApplicationContextRunner()
                 .withInitializer(new ConfigDataApplicationContextInitializer())
                 .withPropertyValues("spring.profiles.active=dev")
-                .withUserConfiguration(PropertyConfig.class, R2StorageConfig.class, R2StorageClient.class)
+                .withUserConfiguration(
+                        PropertyConfig.class, R2StorageConfig.class, R2StorageClient.class, UUIDObjectKeyGenerator.class)
                 .run(context -> {
                     R2StorageClient client = context.getBean(R2StorageClient.class);
-                    PresignedUrlDto upload = client.generateUploadUrl("member", "text/plain");
+                    ObjectKeyGenerator generator = context.getBean(ObjectKeyGenerator.class);
+                    ObjectKey key = generator.generate("member");
+                    PresignedUrlDto upload = client.generateUploadUrl(key, "text/plain");
                     System.out.println(upload);
-                    System.out.println(client.generateDownloadUrl(upload.objectKey()));
+                    System.out.println(client.generateDownloadUrl(new ObjectKey(upload.objectKey())));
                 });
     }
 }
