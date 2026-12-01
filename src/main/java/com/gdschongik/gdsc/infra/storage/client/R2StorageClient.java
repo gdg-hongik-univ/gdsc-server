@@ -38,7 +38,8 @@ public class R2StorageClient {
      * 클라이언트는 반환된 requiredHeaders의 Content-Type으로 파일 원문을 PUT 해야 합니다.
      */
     public PresignedUrlDto generateUploadUrl(ObjectKey objectKey, String contentType) {
-        String key = requireObjectKeyValue(objectKey);
+        validateObjectKeyNotNull(objectKey);
+        String key = objectKey.value();
         String validContentType = normalizeContentType(contentType);
 
         PutObjectRequest putObjectRequest = PutObjectRequest.builder()
@@ -58,7 +59,8 @@ public class R2StorageClient {
      * 업로드 URL 발급 시 반환된 object key를 그대로 사용하여 다운로드(GET) URL을 발급합니다.
      */
     public PresignedUrlDto generateDownloadUrl(ObjectKey objectKey) {
-        String key = requireObjectKeyValue(objectKey);
+        validateObjectKeyNotNull(objectKey);
+        String key = objectKey.value();
 
         GetObjectRequest getObjectRequest = GetObjectRequest.builder()
                 .bucket(r2StorageProperty.getBucket())
@@ -89,11 +91,10 @@ public class R2StorageClient {
         return mimeType.toString();
     }
 
-    private String requireObjectKeyValue(ObjectKey objectKey) {
+    private void validateObjectKeyNotNull(ObjectKey objectKey) {
         if (objectKey == null) {
             throw new CustomException(STORAGE_INVALID_OBJECT_KEY);
         }
-        return objectKey.value();
     }
 
     private <T extends PresignedRequest> T presign(Supplier<T> presignAction) {
