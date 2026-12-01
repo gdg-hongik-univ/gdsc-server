@@ -41,16 +41,7 @@ public class R2StorageClient {
         validateObjectKeyNotNull(objectKey);
         String key = objectKey.value();
         String validContentType = normalizeContentType(contentType);
-
-        PutObjectRequest putObjectRequest = PutObjectRequest.builder()
-                .bucket(r2StorageProperty.getBucket())
-                .key(key)
-                .contentType(validContentType)
-                .build();
-        PutObjectPresignRequest presignRequest = PutObjectPresignRequest.builder()
-                .signatureDuration(r2StorageProperty.getUploadUrlTtl())
-                .putObjectRequest(putObjectRequest)
-                .build();
+        PutObjectPresignRequest presignRequest = createPutPresignRequest(key, validContentType);
 
         return toPresignedUrlDto(key, presign(() -> s3Presigner.presignPutObject(presignRequest)));
     }
@@ -61,17 +52,32 @@ public class R2StorageClient {
     public PresignedUrlDto generateDownloadUrl(ObjectKey objectKey) {
         validateObjectKeyNotNull(objectKey);
         String key = objectKey.value();
+        GetObjectPresignRequest presignRequest = createGetPresignRequest(key);
 
+        return toPresignedUrlDto(key, presign(() -> s3Presigner.presignGetObject(presignRequest)));
+    }
+
+    private PutObjectPresignRequest createPutPresignRequest(String key, String contentType) {
+        PutObjectRequest putObjectRequest = PutObjectRequest.builder()
+                .bucket(r2StorageProperty.getBucket())
+                .key(key)
+                .contentType(contentType)
+                .build();
+        return PutObjectPresignRequest.builder()
+                .signatureDuration(r2StorageProperty.getUploadUrlTtl())
+                .putObjectRequest(putObjectRequest)
+                .build();
+    }
+
+    private GetObjectPresignRequest createGetPresignRequest(String key) {
         GetObjectRequest getObjectRequest = GetObjectRequest.builder()
                 .bucket(r2StorageProperty.getBucket())
                 .key(key)
                 .build();
-        GetObjectPresignRequest presignRequest = GetObjectPresignRequest.builder()
+        return GetObjectPresignRequest.builder()
                 .signatureDuration(r2StorageProperty.getDownloadUrlTtl())
                 .getObjectRequest(getObjectRequest)
                 .build();
-
-        return toPresignedUrlDto(key, presign(() -> s3Presigner.presignGetObject(presignRequest)));
     }
 
     private String normalizeContentType(String contentType) {
