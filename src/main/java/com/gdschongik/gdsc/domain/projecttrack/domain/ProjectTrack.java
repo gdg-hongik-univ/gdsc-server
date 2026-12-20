@@ -2,6 +2,7 @@ package com.gdschongik.gdsc.domain.projecttrack.domain;
 
 import com.gdschongik.gdsc.domain.common.model.BaseEntity;
 import com.gdschongik.gdsc.domain.common.vo.Semester;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -11,6 +12,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
@@ -42,6 +45,10 @@ public class ProjectTrack extends BaseEntity {
     @Column(name = "name")
     @OrderColumn(name = "position")
     private List<String> mentorNames = new ArrayList<>();
+
+    @OrderBy("position asc")
+    @OneToMany(mappedBy = "projectTrack", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Course> courses = new ArrayList<>();
 
     @Builder(access = AccessLevel.PRIVATE)
     private ProjectTrack(Semester semester, String leadName, List<String> mentorNames) {
