@@ -1,0 +1,49 @@
+package com.gdschongik.gdsc.domain.projecttrack.application;
+
+import com.gdschongik.gdsc.domain.member.domain.Member;
+import com.gdschongik.gdsc.domain.member.domain.service.MemberValidator;
+import com.gdschongik.gdsc.domain.projecttrack.dao.ProjectTrackRepository;
+import com.gdschongik.gdsc.domain.projecttrack.domain.Course;
+import com.gdschongik.gdsc.domain.projecttrack.domain.ProjectTrack;
+import com.gdschongik.gdsc.domain.projecttrack.dto.request.ProjectTrackCreateRequest;
+import com.gdschongik.gdsc.global.util.MemberUtil;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class ProjectTrackService {
+
+    private final ProjectTrackRepository projectTrackRepository;
+    private final MemberUtil memberUtil;
+    private final MemberValidator memberValidator;
+
+    @Transactional
+    public void createProjectTrack(ProjectTrackCreateRequest request) {
+        Member currentMember = memberUtil.getCurrentMember();
+        memberValidator.validateAdminPermission(currentMember.getManageRole());
+
+        ProjectTrack projectTrack = ProjectTrack.create(request.semester(), request.leadName(), request.mentorNames());
+
+        List<ProjectTrackCreateRequest.Item> courses = request.courses();
+        for (int index = 0; index < courses.size(); index++) {
+            ProjectTrackCreateRequest.Item course = courses.get(index);
+            Course.create(
+                    index + 1,
+                    course.eventName(),
+                    course.courseProceedingType(),
+                    course.description(),
+                    course.courseType(),
+                    projectTrack);
+        }
+
+        projectTrackRepository.save(projectTrack);
+
+        log.info("[ProjectTrackService] 프로젝트 트랙 생성: projectTrackId={}", projectTrack.getId());
+    }
+}
