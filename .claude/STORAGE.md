@@ -12,6 +12,7 @@
 | SDK | AWS SDK for Java v2 `software.amazon.awssdk:s3` (BOM `2.55.11`) |
 | 키 생성 Bean | `infra/storage/key/UUIDObjectKeyGenerator` (`ObjectKeyGenerator` 구현) |
 | 키 값 객체 | `domain/common/vo/ObjectKey` |
+| 이미지 VO | `domain/common/vo/Image` (엔티티에 object key를 보관하는 `@Embeddable`) |
 | URL 발급 Bean | `infra/storage/client/R2StorageClient` |
 | 반환 DTO | `infra/storage/dto/PresignedUrlDto` |
 | 설정 파일 | `application-storage.yml` (`storage.r2.*`) |
@@ -26,14 +27,14 @@
 2. 서비스가 `StorageConstant`의 도메인 접두사를 `ObjectKeyGenerator`에 전달해 새 키를 생성합니다.
 3. 서비스가 `ObjectKey`와 Content-Type을 `R2StorageClient`에 전달해 업로드 URL을 발급받습니다.
 4. 서비스가 반환 DTO를 응답에 포함하고, 클라이언트가 R2에 직접 PUT 합니다.
-5. 다운로드 시 서비스가 보관한 문자열을 `ObjectKey`로 변환해 `R2StorageClient`를 호출하고 GET URL을 응답에 포함합니다.
+5. 다운로드 시 서비스가 엔티티에 보관한 [`Image`](#이미지-vo)의 `ObjectKey`로 `R2StorageClient`를 호출하고 GET URL을 응답에 포함합니다.
 
 두 Bean은 로그인 사용자, HTTP 요청 컨텍스트, DB에 의존하지 않습니다.
 **파일별 권한 검사, 허용 업로드 경로, 파일 종류 및 크기 정책은 호출하는 서비스의 책임입니다.**
 
 현재 구현에 포함하지 않는 항목은 다음과 같습니다.
 
-- REST 컨트롤러, 기존 도메인 응답 변경, 엔티티 및 DB 변경
+- 업로드 URL을 발급하는 REST 컨트롤러
 - 파일 메타데이터 저장, 업로드 완료 처리, 파일 존재 확인
 - 삭제, 목록 조회, multipart upload
 - 공개 버킷, CDN, 커스텀 도메인 구성
@@ -166,9 +167,51 @@ public record PresignedUrlDto(
 
 ---
 
+## 이미지 VO
+
+엔티티는 이미지를 만료되는 URL이 아닌 object key로 보관합니다. `domain/common/vo/Image`는 object key 하나를 담는 `@Embeddable` VO입니다.
+
+| 메서드 | 설명 |
+|--------|------|
+| `Image.from(ObjectKey)` | `ObjectKey`로 이미지를 생성합니다. `null`이면 `STORAGE_INVALID_OBJECT_KEY` 예외가 발생합니다. |
+| `getObjectKey()` | 보관한 키를 `ObjectKey`로 반환합니다. 다운로드 URL 발급에 그대로 사용합니다. |
+
+### 엔티티에 저장
+
+필드마다 `@AttributeOverride`로 컬럼명을 지정합니다.
+
+```java
+@Embedded
+@AttributeOverride(name = "objectKey", column = @Column(name = "thumbnail_object_key"))
+private Image thumbnail;
+```
+
+한 엔티티가 이미지를 여러 장 가져야 하면 같은 `Image`를 `@ElementCollection`과 `@OrderColumn`으로 담습니다.
+
+### 조회 응답에 URL 포함
+
+DTO는 Bean을 호출할 수 없으므로 서비스에서 다운로드 URL을 발급해 응답 DTO 팩토리에 전달합니다.
+
+```java
+// PartService
+return partRepository.findAllBySemester(semester).stream()
+        .map(part -> PartResponse.of(part, generateThumbnailUrl(part)))
+        .toList();
+
+private String generateThumbnailUrl(Part part) {
+    return r2StorageClient
+            .generateDownloadUrl(part.getThumbnail().getObjectKey())
+            .url();
+}
+```
+
+현재 `Part.thumbnail`에 적용되어 있습니다.
+
+---
+
 ## 서비스 연동 예제
 
-아래 코드는 사용 예시이며 실제 도메인에는 아직 적용되어 있지 않습니다. `avatarObjectKey` 등은 가상의 필드입니다.
+아래 코드는 업로드 흐름을 포함한 사용 예시이며, 업로드 흐름은 아직 실제 도메인에 적용되어 있지 않습니다. `avatar` 등은 가상의 필드입니다.
 
 ### 기본 흐름
 
@@ -178,7 +221,7 @@ ObjectKey uploadKey = objectKeyGenerator.generate(MEMBER_OBJECT_KEY_PREFIX);
 PresignedUrlDto upload = r2StorageClient.generateUploadUrl(uploadKey, "image/png");
 
 // upload를 응답 DTO에 포함하면 클라이언트가 직접 PUT할 수 있다.
-// 생성된 objectKey는 향후 도메인 로직에서 별도로 보관한다.
+// 생성된 objectKey는 저장 API에서 다시 받아 엔티티에 Image로 보관한다.
 String storedKey = upload.objectKey();
 
 // 파일을 조회할 권한을 검사한 뒤 다운로드 URL을 발급한다.
@@ -235,7 +278,7 @@ public record MemberProfileResponse(Long memberId, String name, String avatarUrl
 
 // 서비스: 조회 권한을 확인한 뒤 보관 중인 object key로 URL을 새로 발급한다.
 String avatarUrl = r2StorageClient
-        .generateDownloadUrl(new ObjectKey(member.getAvatarObjectKey()))
+        .generateDownloadUrl(member.getAvatar().getObjectKey())
         .url();
 return MemberProfileResponse.of(member, avatarUrl);
 ```
