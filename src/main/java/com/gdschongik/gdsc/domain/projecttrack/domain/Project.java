@@ -78,6 +78,7 @@ public class Project extends BaseEntity {
         this.beLink = beLink;
         this.aiLink = aiLink;
         this.projectTrack = projectTrack;
+        projectTrack.getProjects().add(this);
     }
 
     public static Project create(
