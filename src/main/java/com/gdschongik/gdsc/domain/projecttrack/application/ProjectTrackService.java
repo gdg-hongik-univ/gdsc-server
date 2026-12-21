@@ -43,8 +43,11 @@ public class ProjectTrackService {
                     projectTrack);
         }
 
-        for (ProjectTrackCreateRequest.ProjectItem project : request.projects()) {
+        List<ProjectTrackCreateRequest.ProjectItem> projects = request.projects();
+        for (int index = 0; index < projects.size(); index++) {
+            ProjectTrackCreateRequest.ProjectItem project = projects.get(index);
             Project.create(
+                    index + 1,
                     project.name(),
                     project.teamName(),
                     project.description(),

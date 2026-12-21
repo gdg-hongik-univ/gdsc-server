@@ -50,7 +50,7 @@ public class ProjectTrack extends BaseEntity {
     @OneToMany(mappedBy = "projectTrack", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Course> courses = new ArrayList<>();
 
-    @OrderBy("id asc")
+    @OrderBy("position asc")
     @OneToMany(mappedBy = "projectTrack", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Project> projects = new ArrayList<>();
 
