@@ -205,7 +205,7 @@ private String generateThumbnailUrl(Part part) {
 }
 ```
 
-현재 `Part.thumbnail`에 적용되어 있습니다.
+현재 `Part.thumbnail`, `Project.thumbnail`에 적용되어 있습니다.
 
 ---
 

@@ -1,9 +1,12 @@
 package com.gdschongik.gdsc.domain.projecttrack.domain;
 
 import com.gdschongik.gdsc.domain.common.model.BaseEntity;
+import com.gdschongik.gdsc.domain.common.vo.Image;
+import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -35,9 +38,9 @@ public class Project extends BaseEntity {
 
     private String description;
 
-    // todo: 향후 Image 엔티티로 변경
-    @Column(columnDefinition = "TEXT")
-    private String thumbnailUrl;
+    @Embedded
+    @AttributeOverride(name = "objectKey", column = @Column(name = "thumbnail_object_key"))
+    private Image thumbnail;
 
     @ElementCollection
     @CollectionTable(name = "project_member", joinColumns = @JoinColumn(name = "project_id"))
@@ -63,7 +66,7 @@ public class Project extends BaseEntity {
             String name,
             String teamName,
             String description,
-            String thumbnailUrl,
+            Image thumbnail,
             List<String> memberNames,
             String feLink,
             String beLink,
@@ -72,7 +75,7 @@ public class Project extends BaseEntity {
         this.name = name;
         this.teamName = teamName;
         this.description = description;
-        this.thumbnailUrl = thumbnailUrl;
+        this.thumbnail = thumbnail;
         this.memberNames = new ArrayList<>(memberNames);
         this.feLink = feLink;
         this.beLink = beLink;
@@ -84,7 +87,7 @@ public class Project extends BaseEntity {
             String name,
             String teamName,
             String description,
-            String thumbnailUrl,
+            Image thumbnail,
             List<String> memberNames,
             String feLink,
             String beLink,
@@ -94,7 +97,7 @@ public class Project extends BaseEntity {
                 .name(name)
                 .teamName(teamName)
                 .description(description)
-                .thumbnailUrl(thumbnailUrl)
+                .thumbnail(thumbnail)
                 .memberNames(memberNames)
                 .feLink(feLink)
                 .beLink(beLink)
