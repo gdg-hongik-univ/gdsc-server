@@ -1,7 +1,9 @@
 package com.gdschongik.gdsc.domain.part.domain;
 
 import com.gdschongik.gdsc.domain.common.model.BaseEntity;
+import com.gdschongik.gdsc.domain.common.vo.Image;
 import com.gdschongik.gdsc.domain.common.vo.Semester;
+import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -43,9 +45,9 @@ public class Part extends BaseEntity {
     @Enumerated(EnumType.STRING)
     private PartType partType;
 
-    // todo: 향후 Image 엔티티로 변경
-    @Column(columnDefinition = "TEXT")
-    private String thumbnailUrl;
+    @Embedded
+    @AttributeOverride(name = "objectKey", column = @Column(name = "thumbnail_object_key"))
+    private Image thumbnail;
 
     private String leadName;
 
@@ -69,13 +71,13 @@ public class Part extends BaseEntity {
     private Part(
             Semester semester,
             PartType partType,
-            String thumbnailUrl,
+            Image thumbnail,
             String leadName,
             List<String> introductions,
             List<String> recommendations) {
         this.semester = semester;
         this.partType = partType;
-        this.thumbnailUrl = thumbnailUrl;
+        this.thumbnail = thumbnail;
         this.leadName = leadName;
         this.introductions = new ArrayList<>(introductions);
         this.recommendations = new ArrayList<>(recommendations);
@@ -84,14 +86,14 @@ public class Part extends BaseEntity {
     public static Part create(
             Semester semester,
             PartType partType,
-            String thumbnailUrl,
+            Image thumbnail,
             String leadName,
             List<String> introductions,
             List<String> recommendations) {
         return Part.builder()
                 .semester(semester)
                 .partType(partType)
-                .thumbnailUrl(thumbnailUrl)
+                .thumbnail(thumbnail)
                 .leadName(leadName)
                 .introductions(introductions)
                 .recommendations(recommendations)

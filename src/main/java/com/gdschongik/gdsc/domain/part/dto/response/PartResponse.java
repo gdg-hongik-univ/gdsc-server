@@ -9,17 +9,17 @@ import java.util.List;
 public record PartResponse(
         Long partId,
         PartType partType,
-        String thumbnailUrl,
+        @Schema(description = "썸네일 이미지 다운로드 URL") String thumbnailUrl,
         @Schema(description = "파트 리드 이름") String leadName,
         @Schema(description = "파트 소개 목록") List<String> introductions,
         @Schema(description = "추천 대상 목록") List<String> recommendations,
         @Schema(description = "파트 세션 목록") List<Item> partSessions) {
 
-    public static PartResponse from(Part part) {
+    public static PartResponse of(Part part, String thumbnailUrl) {
         return new PartResponse(
                 part.getId(),
                 part.getPartType(),
-                part.getThumbnailUrl(),
+                thumbnailUrl,
                 part.getLeadName(),
                 part.getIntroductions().stream().toList(),
                 part.getRecommendations().stream().toList(),
