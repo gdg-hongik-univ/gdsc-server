@@ -39,7 +39,7 @@ public class Project extends BaseEntity {
     private String description;
 
     @Embedded
-    @AttributeOverride(name = "objectKey", column = @Column(name = "thumbnail_object_key"))
+    @AttributeOverride(name = "objectKey.value", column = @Column(name = "thumbnail_object_key"))
     private Image thumbnail;
 
     @ElementCollection

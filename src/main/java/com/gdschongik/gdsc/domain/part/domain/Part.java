@@ -46,7 +46,7 @@ public class Part extends BaseEntity {
     private PartType partType;
 
     @Embedded
-    @AttributeOverride(name = "objectKey", column = @Column(name = "thumbnail_object_key"))
+    @AttributeOverride(name = "objectKey.value", column = @Column(name = "thumbnail_object_key"))
     private Image thumbnail;
 
     private String leadName;

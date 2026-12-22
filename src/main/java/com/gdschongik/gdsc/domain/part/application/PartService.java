@@ -39,7 +39,7 @@ public class PartService {
         Part part = Part.create(
                 request.semester(),
                 request.partType(),
-                Image.from(new ObjectKey(request.thumbnailObjectKey())),
+                Image.from(ObjectKey.from(request.thumbnailObjectKey())),
                 request.leadName(),
                 request.introductions(),
                 request.recommendations());

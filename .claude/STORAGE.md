@@ -182,7 +182,7 @@ public record PresignedUrlDto(
 
 ```java
 @Embedded
-@AttributeOverride(name = "objectKey", column = @Column(name = "thumbnail_object_key"))
+@AttributeOverride(name = "objectKey.value", column = @Column(name = "thumbnail_object_key"))
 private Image thumbnail;
 ```
 
@@ -225,7 +225,7 @@ PresignedUrlDto upload = r2StorageClient.generateUploadUrl(uploadKey, "image/png
 String storedKey = upload.objectKey();
 
 // 파일을 조회할 권한을 검사한 뒤 다운로드 URL을 발급한다.
-String downloadUrl = r2StorageClient.generateDownloadUrl(new ObjectKey(storedKey)).url();
+String downloadUrl = r2StorageClient.generateDownloadUrl(ObjectKey.from(storedKey)).url();
 ```
 
 ### DTO 전체를 응답에 포함
@@ -455,7 +455,7 @@ class R2DevSmokeCheck {
                     ObjectKey key = generator.generate("member");
                     PresignedUrlDto upload = client.generateUploadUrl(key, "text/plain");
                     System.out.println(upload);
-                    System.out.println(client.generateDownloadUrl(new ObjectKey(upload.objectKey())));
+                    System.out.println(client.generateDownloadUrl(ObjectKey.from(upload.objectKey())));
                 });
     }
 }

@@ -60,7 +60,7 @@ class PartServiceTest extends IntegrationTest {
 
             Part part = optionalPart.get();
             assertThat(part.getPartSessions()).hasSizeGreaterThan(0);
-            assertThat(part.getThumbnail().getObjectKey()).isEqualTo(new ObjectKey(PART_THUMBNAIL_OBJECT_KEY));
+            assertThat(part.getThumbnail().getObjectKey()).isEqualTo(ObjectKey.from(PART_THUMBNAIL_OBJECT_KEY));
         }
 
         @Test
@@ -108,7 +108,7 @@ class PartServiceTest extends IntegrationTest {
 
             var download = new PresignedUrlDto(
                     PART_THUMBNAIL_OBJECT_KEY, PART_THUMBNAIL_DOWNLOAD_URL, "GET", Instant.now(), Map.of());
-            when(r2StorageClient.generateDownloadUrl(new ObjectKey(PART_THUMBNAIL_OBJECT_KEY)))
+            when(r2StorageClient.generateDownloadUrl(ObjectKey.from(PART_THUMBNAIL_OBJECT_KEY)))
                     .thenReturn(download);
 
             // when
