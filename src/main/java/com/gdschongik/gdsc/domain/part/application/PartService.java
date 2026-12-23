@@ -1,9 +1,9 @@
 package com.gdschongik.gdsc.domain.part.application;
 
 import com.gdschongik.gdsc.domain.common.model.SemesterType;
-import com.gdschongik.gdsc.domain.common.vo.Image;
-import com.gdschongik.gdsc.domain.common.vo.ObjectKey;
 import com.gdschongik.gdsc.domain.common.vo.Semester;
+import com.gdschongik.gdsc.domain.image.application.CommonImageService;
+import com.gdschongik.gdsc.domain.image.domain.Image;
 import com.gdschongik.gdsc.domain.member.domain.Member;
 import com.gdschongik.gdsc.domain.member.domain.service.MemberValidator;
 import com.gdschongik.gdsc.domain.part.dao.PartRepository;
@@ -13,7 +13,6 @@ import com.gdschongik.gdsc.domain.part.dto.request.PartCreateRequest;
 import com.gdschongik.gdsc.domain.part.dto.response.PartResponse;
 import com.gdschongik.gdsc.domain.part.dto.response.PartSemesterResponse;
 import com.gdschongik.gdsc.global.util.MemberUtil;
-import com.gdschongik.gdsc.infra.storage.client.R2StorageClient;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,17 +28,18 @@ public class PartService {
     private final PartRepository partRepository;
     private final MemberUtil memberUtil;
     private final MemberValidator memberValidator;
-    private final R2StorageClient r2StorageClient;
+    private final CommonImageService commonImageService;
 
     @Transactional
     public void createPart(PartCreateRequest request) {
         Member currentMember = memberUtil.getCurrentMember();
         memberValidator.validateAdminPermission(currentMember.getManageRole());
 
+        Image thumbnail = commonImageService.completeImage(request.thumbnailObjectKey());
         Part part = Part.create(
                 request.semester(),
                 request.partType(),
-                Image.from(ObjectKey.from(request.thumbnailObjectKey())),
+                thumbnail,
                 request.leadName(),
                 request.introductions(),
                 request.recommendations());
@@ -65,19 +65,13 @@ public class PartService {
 
     /**
      * 학년도와 학기가 모두 일치하는 파트를 소개, 추천 대상, 세션과 함께 반환합니다.
-     * 썸네일은 저장된 object key로 다운로드 URL을 새로 발급해 반환합니다.
+     * 썸네일은 다운로드 URL을 새로 발급해 반환합니다.
      * 일치하는 파트가 없으면 빈 목록을 반환합니다.
      */
     public List<PartResponse> getAllPartsBySemester(Integer academicYear, SemesterType semesterType) {
         Semester semester = Semester.of(academicYear, semesterType);
         return partRepository.findAllBySemester(semester).stream()
-                .map(part -> PartResponse.of(part, generateThumbnailUrl(part)))
+                .map(part -> PartResponse.of(part, commonImageService.generateDownloadUrl(part.getThumbnail())))
                 .toList();
-    }
-
-    private String generateThumbnailUrl(Part part) {
-        return r2StorageClient
-                .generateDownloadUrl(part.getThumbnail().getObjectKey())
-                .url();
     }
 }

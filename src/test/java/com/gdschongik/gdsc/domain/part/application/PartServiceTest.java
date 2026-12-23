@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.gdschongik.gdsc.domain.common.vo.ObjectKey;
+import com.gdschongik.gdsc.domain.image.domain.Image;
+import com.gdschongik.gdsc.domain.image.domain.ImageStatus;
 import com.gdschongik.gdsc.domain.member.domain.Member;
 import com.gdschongik.gdsc.domain.part.dao.PartRepository;
 import com.gdschongik.gdsc.domain.part.domain.Part;
@@ -40,6 +42,7 @@ class PartServiceTest extends IntegrationTest {
             // given
             Member member = createAdminMember();
             logoutAndReloginAs(member.getId(), member.getRole());
+            createPendingImage(PART_THUMBNAIL_OBJECT_KEY);
 
             var request = new PartCreateRequest(
                     PART_SEMESTER,
@@ -60,7 +63,9 @@ class PartServiceTest extends IntegrationTest {
 
             Part part = optionalPart.get();
             assertThat(part.getPartSessions()).hasSizeGreaterThan(0);
-            assertThat(part.getThumbnail().getObjectKey()).isEqualTo(ObjectKey.from(PART_THUMBNAIL_OBJECT_KEY));
+            assertThat(part.getThumbnail())
+                    .extracting(Image::getObjectKey, Image::getStatus)
+                    .containsExactly(ObjectKey.from(PART_THUMBNAIL_OBJECT_KEY), ImageStatus.COMPLETED);
         }
 
         @Test
@@ -84,6 +89,53 @@ class PartServiceTest extends IntegrationTest {
                     .isInstanceOf(CustomException.class)
                     .hasMessage(INVALID_ROLE.getMessage());
         }
+
+        @Test
+        void 썸네일_이미지가_존재하지_않으면_실패한다() {
+            // given
+            Member member = createAdminMember();
+            logoutAndReloginAs(member.getId(), member.getRole());
+
+            var request = new PartCreateRequest(
+                    PART_SEMESTER,
+                    PART_TYPE,
+                    PART_THUMBNAIL_OBJECT_KEY,
+                    PART_LEAD_NAME,
+                    PART_INTRODUCTIONS,
+                    PART_RECOMMENDATIONS,
+                    List.of(new PartCreateRequest.Item(
+                            PART_SESSION_TITLE, PART_SESSION_DESCRIPTION, PART_SESSION_IS_HIGHLIGHTED)));
+
+            // when & then
+            assertThatThrownBy(() -> partService.createPart(request))
+                    .isInstanceOf(CustomException.class)
+                    .hasMessage(IMAGE_NOT_FOUND.getMessage());
+        }
+
+        @Test
+        void 이미_사용_중인_썸네일_이미지면_실패한다() {
+            // given
+            Member member = createAdminMember();
+            logoutAndReloginAs(member.getId(), member.getRole());
+            Image image = createPendingImage(PART_THUMBNAIL_OBJECT_KEY);
+            image.complete();
+            imageRepository.save(image);
+
+            var request = new PartCreateRequest(
+                    PART_SEMESTER,
+                    PART_TYPE,
+                    PART_THUMBNAIL_OBJECT_KEY,
+                    PART_LEAD_NAME,
+                    PART_INTRODUCTIONS,
+                    PART_RECOMMENDATIONS,
+                    List.of(new PartCreateRequest.Item(
+                            PART_SESSION_TITLE, PART_SESSION_DESCRIPTION, PART_SESSION_IS_HIGHLIGHTED)));
+
+            // when & then
+            assertThatThrownBy(() -> partService.createPart(request))
+                    .isInstanceOf(CustomException.class)
+                    .hasMessage(IMAGE_ALREADY_COMPLETED.getMessage());
+        }
     }
 
     @Nested
@@ -94,6 +146,7 @@ class PartServiceTest extends IntegrationTest {
             // given
             Member member = createAdminMember();
             logoutAndReloginAs(member.getId(), member.getRole());
+            createPendingImage(PART_THUMBNAIL_OBJECT_KEY);
 
             var request = new PartCreateRequest(
                     PART_SEMESTER,

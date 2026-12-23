@@ -1,9 +1,8 @@
 package com.gdschongik.gdsc.domain.part.domain;
 
 import com.gdschongik.gdsc.domain.common.model.BaseEntity;
-import com.gdschongik.gdsc.domain.common.vo.Image;
 import com.gdschongik.gdsc.domain.common.vo.Semester;
-import jakarta.persistence.AttributeOverride;
+import com.gdschongik.gdsc.domain.image.domain.Image;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -12,11 +11,13 @@ import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
@@ -45,8 +46,8 @@ public class Part extends BaseEntity {
     @Enumerated(EnumType.STRING)
     private PartType partType;
 
-    @Embedded
-    @AttributeOverride(name = "objectKey.value", column = @Column(name = "thumbnail_object_key"))
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "thumbnail_image_id")
     private Image thumbnail;
 
     private String leadName;

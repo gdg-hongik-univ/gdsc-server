@@ -20,7 +20,7 @@ public class TestProjectTrackConstant {
     public static final String PROJECT_NAME = "와우플랫폼";
     public static final String PROJECT_TEAM_NAME = "와우팀";
     public static final String PROJECT_DESCRIPTION = "커뮤니티 활동을 관리하는 플랫폼입니다.";
-    public static final String PROJECT_THUMBNAIL_URL = "https://example.com/project-thumbnail.png";
+    public static final String PROJECT_THUMBNAIL_OBJECT_KEY = "project/550e8400-e29b-41d4-a716-446655440000";
     public static final List<String> PROJECT_MEMBER_NAMES = List.of("최홍익", "정홍익");
     public static final String PROJECT_FE_LINK = "https://github.com/example/project-fe";
     public static final String PROJECT_BE_LINK = "https://github.com/example/project-be";

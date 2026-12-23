@@ -1,12 +1,10 @@
 package com.gdschongik.gdsc.domain.projecttrack.domain;
 
 import com.gdschongik.gdsc.domain.common.model.BaseEntity;
-import com.gdschongik.gdsc.domain.common.vo.Image;
-import jakarta.persistence.AttributeOverride;
+import com.gdschongik.gdsc.domain.image.domain.Image;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
-import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -14,6 +12,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.OrderColumn;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,8 +39,8 @@ public class Project extends BaseEntity {
 
     private String description;
 
-    @Embedded
-    @AttributeOverride(name = "objectKey.value", column = @Column(name = "thumbnail_object_key"))
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "thumbnail_image_id")
     private Image thumbnail;
 
     @ElementCollection
