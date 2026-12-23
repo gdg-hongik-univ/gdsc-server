@@ -12,7 +12,8 @@
 | SDK | AWS SDK for Java v2 `software.amazon.awssdk:s3` (BOM `2.55.11`) |
 | 키 생성 Bean | `infra/storage/key/UUIDObjectKeyGenerator` (`ObjectKeyGenerator` 구현) |
 | 키 값 객체 | `domain/common/vo/ObjectKey` |
-| 이미지 VO | `domain/common/vo/Image` (엔티티에 object key를 보관하는 `@Embeddable`) |
+| 이미지 엔티티 | `domain/image/domain/Image` (object key와 업로드 상태를 보관) |
+| 이미지 공용 서비스 | `domain/image/application/CommonImageService` (완료 처리, 다운로드 URL 발급) |
 | URL 발급 Bean | `infra/storage/client/R2StorageClient` |
 | 반환 DTO | `infra/storage/dto/PresignedUrlDto` |
 | 설정 파일 | `application-storage.yml` (`storage.r2.*`) |
@@ -25,17 +26,19 @@
 
 1. 비즈니스 서비스가 파일 작업 권한을 확인합니다.
 2. 서비스가 `StorageConstant`의 도메인 접두사를 `ObjectKeyGenerator`에 전달해 새 키를 생성합니다.
-3. 서비스가 `ObjectKey`와 Content-Type을 `R2StorageClient`에 전달해 업로드 URL을 발급받습니다.
+3. 서비스가 `ObjectKey`로 대기 상태의 [`Image`](#이미지-엔티티)를 저장하고, `ObjectKey`와 Content-Type을 `R2StorageClient`에 전달해 업로드 URL을 발급받습니다.
 4. 서비스가 반환 DTO를 응답에 포함하고, 클라이언트가 R2에 직접 PUT 합니다.
-5. 다운로드 시 서비스가 엔티티에 보관한 [`Image`](#이미지-vo)의 `ObjectKey`로 `R2StorageClient`를 호출하고 GET URL을 응답에 포함합니다.
+5. 클라이언트가 object key와 함께 저장 API를 호출하면, 서비스가 `Image`를 완료 처리해 저장하는 엔티티에 연결합니다.
+6. 다운로드 시 서비스가 `CommonImageService`로 GET URL을 발급해 응답에 포함합니다.
 
-두 Bean은 로그인 사용자, HTTP 요청 컨텍스트, DB에 의존하지 않습니다.
+`ObjectKeyGenerator`와 `R2StorageClient`는 로그인 사용자, HTTP 요청 컨텍스트, DB에 의존하지 않습니다.
 **파일별 권한 검사, 허용 업로드 경로, 파일 종류 및 크기 정책은 호출하는 서비스의 책임입니다.**
 
 현재 구현에 포함하지 않는 항목은 다음과 같습니다.
 
 - 업로드 URL을 발급하는 REST 컨트롤러
-- 파일 메타데이터 저장, 업로드 완료 처리, 파일 존재 확인
+- 파일 메타데이터 저장, R2에 파일이 실제로 업로드되었는지 확인
+- 대기 상태로 남은 이미지를 정리하는 스케줄러
 - 삭제, 목록 조회, multipart upload
 - 공개 버킷, CDN, 커스텀 도메인 구성
 
@@ -167,26 +170,49 @@ public record PresignedUrlDto(
 
 ---
 
-## 이미지 VO
+## 이미지 엔티티
 
-엔티티는 이미지를 만료되는 URL이 아닌 object key로 보관합니다. `domain/common/vo/Image`는 object key 하나를 담는 `@Embeddable` VO입니다.
+`domain/image/domain/Image`는 만료되는 URL 대신 object key와 업로드 상태를 보관합니다. 클라이언트가 R2에 업로드한 뒤 저장 API를 호출하지 않고 이탈하면 R2에 파일만 남으므로, 이런 이미지를 DB에서 찾을 수 있도록 별도 엔티티로 관리합니다.
+
+### 상태
+
+| 상태 | 의미 | 바뀌는 시점 |
+|------|------|-------------|
+| `PENDING` | 아직 어떤 엔티티에도 연결되지 않은 이미지 | 업로드 URL 발급 시 `Image.createPending(ObjectKey)` |
+| `COMPLETED` | 다른 엔티티에 연결된 이미지 | 연결할 엔티티 저장 시 `CommonImageService.completeImage(String)` |
+
+- R2 업로드 직후가 아니라 **엔티티에 연결할 때** 완료 처리합니다. 업로드만 하고 저장하지 않은 이미지도 `PENDING`으로 남습니다.
+- `COMPLETED`는 R2에 파일이 존재함을 보장하지 않습니다.
+- 정리 대상을 고를 때는 업로드 URL 만료 시간(`R2_UPLOAD_URL_TTL`)보다 충분히 오래된 `PENDING` 이미지만 골라야 합니다.
+
+### 공용 서비스
+
+이미지를 사용하는 도메인 서비스는 `CommonImageService`를 주입받아 사용합니다.
 
 | 메서드 | 설명 |
 |--------|------|
-| `Image.from(ObjectKey)` | `ObjectKey`로 이미지를 생성합니다. `null`이면 `STORAGE_INVALID_OBJECT_KEY` 예외가 발생합니다. |
-| `getObjectKey()` | 보관한 키를 `ObjectKey`로 반환합니다. 다운로드 URL 발급에 그대로 사용합니다. |
+| `completeImage(String objectKey)` | 이미지를 찾아 완료 처리하고 반환합니다. 없으면 `IMAGE_NOT_FOUND`(404), 이미 완료되었으면 `IMAGE_ALREADY_COMPLETED`(409) 예외가 발생합니다. |
+| `generateDownloadUrl(Image image)` | 다운로드 URL을 새로 발급합니다. |
 
-### 엔티티에 저장
-
-필드마다 `@AttributeOverride`로 컬럼명을 지정합니다.
+### 엔티티에 연결
 
 ```java
-@Embedded
-@AttributeOverride(name = "objectKey.value", column = @Column(name = "thumbnail_object_key"))
+@OneToOne(fetch = FetchType.LAZY)
+@JoinColumn(name = "thumbnail_image_id")
 private Image thumbnail;
 ```
 
-한 엔티티가 이미지를 여러 장 가져야 하면 같은 `Image`를 `@ElementCollection`과 `@OrderColumn`으로 담습니다.
+완료 처리와 엔티티 저장은 같은 트랜잭션에서 수행합니다. 저장에 실패하면 함께 롤백되어 이미지는 `PENDING`으로 남습니다.
+
+```java
+// PartService
+@Transactional
+public void createPart(PartCreateRequest request) {
+    Image thumbnail = commonImageService.completeImage(request.thumbnailObjectKey());
+    Part part = Part.create(..., thumbnail, ...);
+    partRepository.save(part);
+}
+```
 
 ### 조회 응답에 URL 포함
 
@@ -195,14 +221,8 @@ DTO는 Bean을 호출할 수 없으므로 서비스에서 다운로드 URL을 �
 ```java
 // PartService
 return partRepository.findAllBySemester(semester).stream()
-        .map(part -> PartResponse.of(part, generateThumbnailUrl(part)))
+        .map(part -> PartResponse.of(part, commonImageService.generateDownloadUrl(part.getThumbnail())))
         .toList();
-
-private String generateThumbnailUrl(Part part) {
-    return r2StorageClient
-            .generateDownloadUrl(part.getThumbnail().getObjectKey())
-            .url();
-}
 ```
 
 현재 `Part.thumbnail`, `Project.thumbnail`에 적용되어 있습니다.
@@ -218,14 +238,15 @@ private String generateThumbnailUrl(Part part) {
 ```java
 // 호출 전에 파일 업로드 권한을 확인한다.
 ObjectKey uploadKey = objectKeyGenerator.generate(MEMBER_OBJECT_KEY_PREFIX);
+imageRepository.save(Image.createPending(uploadKey));
 PresignedUrlDto upload = r2StorageClient.generateUploadUrl(uploadKey, "image/png");
 
 // upload를 응답 DTO에 포함하면 클라이언트가 직접 PUT할 수 있다.
-// 생성된 objectKey는 저장 API에서 다시 받아 엔티티에 Image로 보관한다.
-String storedKey = upload.objectKey();
+// 클라이언트는 업로드 후 저장 API에 objectKey를 다시 전달한다.
+Image avatar = commonImageService.completeImage(request.avatarObjectKey());
 
 // 파일을 조회할 권한을 검사한 뒤 다운로드 URL을 발급한다.
-String downloadUrl = r2StorageClient.generateDownloadUrl(ObjectKey.from(storedKey)).url();
+String downloadUrl = commonImageService.generateDownloadUrl(avatar);
 ```
 
 ### DTO 전체를 응답에 포함
@@ -240,13 +261,16 @@ public record AvatarUploadUrlResponse(PresignedUrlDto upload) {}
 public class MemberAvatarService {
 
     private final MemberUtil memberUtil;
+    private final ImageRepository imageRepository;
     private final ObjectKeyGenerator objectKeyGenerator;
     private final R2StorageClient r2StorageClient;
 
+    @Transactional
     public AvatarUploadUrlResponse createAvatarUploadUrl(String contentType) {
         memberUtil.getCurrentMember();
         // 허용 파일 종류 등 도메인 정책은 서비스에서 검사한다.
         ObjectKey key = objectKeyGenerator.generate(MEMBER_OBJECT_KEY_PREFIX);
+        imageRepository.save(Image.createPending(key));
         return new AvatarUploadUrlResponse(r2StorageClient.generateUploadUrl(key, contentType));
     }
 }
@@ -276,10 +300,8 @@ public record MemberProfileResponse(Long memberId, String name, String avatarUrl
     }
 }
 
-// 서비스: 조회 권한을 확인한 뒤 보관 중인 object key로 URL을 새로 발급한다.
-String avatarUrl = r2StorageClient
-        .generateDownloadUrl(member.getAvatar().getObjectKey())
-        .url();
+// 서비스: 조회 권한을 확인한 뒤 연결된 이미지의 URL을 새로 발급한다.
+String avatarUrl = commonImageService.generateDownloadUrl(member.getAvatar());
 return MemberProfileResponse.of(member, avatarUrl);
 ```
 
@@ -334,7 +356,7 @@ async function uploadToR2(upload, file) {
     throw new Error(`R2 업로드 실패: ${response.status}`);
   }
 
-  return upload.objectKey; // 업로드 완료 처리는 서비스 API로 별도 전달한다.
+  return upload.objectKey; // 저장 API에 전달하면 서버가 이미지를 완료 처리한다.
 }
 
 // 다운로드: <img src={downloadUrl}>처럼 바로 사용하거나 fetch로 내려받는다.
@@ -436,7 +458,7 @@ R2 API 토큰을 환경별로 발급합니다.
 
 `IntegrationTest`의 R2 mock은 실제 URL 서명이나 파일 전송을 수행하지 않습니다. 실제 R2 동작은 아래 절차로 **dev 버킷에서** 확인합니다. 검증 목적으로 prod 버킷에 파일을 쓰지 않습니다.
 
-현재는 `R2StorageClient`를 호출하는 API가 없으므로, 아래 임시 테스트로 dev 설정의 URL을 발급할 수 있습니다. 이 확인은 `IntegrationTest`를 상속하지 않고 dev 접속 정보로 실제 클라이언트와 서명기를 사용합니다. **확인 후 삭제하고 커밋하지 않습니다.**
+현재는 업로드 URL을 발급하는 API가 없으므로, 아래 임시 테스트로 dev 설정의 URL을 발급할 수 있습니다. 이 확인은 `IntegrationTest`를 상속하지 않고 dev 접속 정보로 실제 클라이언트와 서명기를 사용합니다. **확인 후 삭제하고 커밋하지 않습니다.**
 
 ```java
 // 임시 확인용. dev R2 값을 OS 환경 변수로 주입한 뒤 실행하고, 확인 후 삭제한다.
