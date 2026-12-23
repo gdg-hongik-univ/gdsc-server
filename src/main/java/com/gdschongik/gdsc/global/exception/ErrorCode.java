@@ -235,6 +235,10 @@ public enum ErrorCode {
     // CommunityStatistic
     COMMUNITY_STATISTIC_NOT_FOUND(NOT_FOUND, "존재하지 않는 커뮤니티 통계입니다."),
 
+    // Image
+    IMAGE_NOT_FOUND(NOT_FOUND, "존재하지 않는 이미지입니다."),
+    IMAGE_ALREADY_COMPLETED(CONFLICT, "이미 사용 중인 이미지입니다."),
+
     // Storage
     STORAGE_INVALID_PATH(BAD_REQUEST, "파일 업로드 경로가 올바르지 않습니다."),
     STORAGE_INVALID_OBJECT_KEY(BAD_REQUEST, "파일 키가 비어 있습니다."),
