@@ -32,6 +32,8 @@ public class Project extends BaseEntity {
     @Column(name = "project_id")
     private Long id;
 
+    private Integer position;
+
     private String name;
 
     private String teamName;
@@ -63,6 +65,7 @@ public class Project extends BaseEntity {
 
     @Builder(access = AccessLevel.PRIVATE)
     private Project(
+            Integer position,
             String name,
             String teamName,
             String description,
@@ -72,6 +75,7 @@ public class Project extends BaseEntity {
             String beLink,
             String aiLink,
             ProjectTrack projectTrack) {
+        this.position = position;
         this.name = name;
         this.teamName = teamName;
         this.description = description;
@@ -81,9 +85,11 @@ public class Project extends BaseEntity {
         this.beLink = beLink;
         this.aiLink = aiLink;
         this.projectTrack = projectTrack;
+        projectTrack.getProjects().add(this);
     }
 
     public static Project create(
+            Integer position,
             String name,
             String teamName,
             String description,
@@ -94,6 +100,7 @@ public class Project extends BaseEntity {
             String aiLink,
             ProjectTrack projectTrack) {
         return Project.builder()
+                .position(position)
                 .name(name)
                 .teamName(teamName)
                 .description(description)

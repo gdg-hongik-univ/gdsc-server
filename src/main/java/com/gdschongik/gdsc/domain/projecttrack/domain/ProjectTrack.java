@@ -50,6 +50,10 @@ public class ProjectTrack extends BaseEntity {
     @OneToMany(mappedBy = "projectTrack", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Course> courses = new ArrayList<>();
 
+    @OrderBy("position asc")
+    @OneToMany(mappedBy = "projectTrack", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Project> projects = new ArrayList<>();
+
     @Builder(access = AccessLevel.PRIVATE)
     private ProjectTrack(Semester semester, String leadName, List<String> mentorNames) {
         this.semester = semester;
