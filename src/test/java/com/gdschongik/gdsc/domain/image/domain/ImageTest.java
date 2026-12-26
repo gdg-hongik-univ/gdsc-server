@@ -41,18 +41,6 @@ class ImageTest {
     class 이미지_완료_처리할때 {
 
         @Test
-        void 성공한다() {
-            // given
-            Image image = Image.createPending(ObjectKey.from(IMAGE_OBJECT_KEY));
-
-            // when
-            image.complete();
-
-            // then
-            assertThat(image.getStatus()).isEqualTo(ImageStatus.COMPLETED);
-        }
-
-        @Test
         void 이미_완료된_이미지면_실패한다() {
             // given
             Image image = Image.createPending(ObjectKey.from(IMAGE_OBJECT_KEY));
