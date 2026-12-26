@@ -17,7 +17,7 @@ class UUIDObjectKeyGeneratorTest {
     @ValueSource(strings = {"member", "study"})
     void 접두사와_UUID로_객체_키를_생성한다(String prefix) {
         // when
-        String key = objectKeyGenerator.generate(prefix).value();
+        String key = objectKeyGenerator.generate(prefix).getValue();
 
         // then
         String expectedPrefix = prefix + "/";

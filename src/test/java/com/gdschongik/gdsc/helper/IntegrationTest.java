@@ -13,6 +13,7 @@ import com.gdschongik.gdsc.config.TestRedisConfig;
 import com.gdschongik.gdsc.config.TestSyncExecutorConfig;
 import com.gdschongik.gdsc.domain.common.model.SemesterType;
 import com.gdschongik.gdsc.domain.common.vo.Money;
+import com.gdschongik.gdsc.domain.common.vo.ObjectKey;
 import com.gdschongik.gdsc.domain.common.vo.Period;
 import com.gdschongik.gdsc.domain.common.vo.Semester;
 import com.gdschongik.gdsc.domain.coupon.dao.CouponRepository;
@@ -25,6 +26,8 @@ import com.gdschongik.gdsc.domain.discord.application.handler.MemberDiscordRoleR
 import com.gdschongik.gdsc.domain.discord.application.handler.SpringEventHandler;
 import com.gdschongik.gdsc.domain.event.dao.EventRepository;
 import com.gdschongik.gdsc.domain.event.domain.Event;
+import com.gdschongik.gdsc.domain.image.dao.ImageRepository;
+import com.gdschongik.gdsc.domain.image.domain.Image;
 import com.gdschongik.gdsc.domain.member.dao.MemberRepository;
 import com.gdschongik.gdsc.domain.member.domain.Member;
 import com.gdschongik.gdsc.domain.member.domain.MemberManageRole;
@@ -101,6 +104,9 @@ public abstract class IntegrationTest {
 
     @Autowired
     protected EventRepository eventRepository;
+
+    @Autowired
+    protected ImageRepository imageRepository;
 
     @MockBean
     protected OnboardingRecruitmentService onboardingRecruitmentService;
@@ -303,5 +309,10 @@ public abstract class IntegrationTest {
                 AFTER_PARTY_MAX_APPLICATION_COUNT);
 
         return eventRepository.save(event);
+    }
+
+    protected Image createPendingImage(String objectKey) {
+        Image image = Image.createPending(ObjectKey.from(objectKey));
+        return imageRepository.save(image);
     }
 }

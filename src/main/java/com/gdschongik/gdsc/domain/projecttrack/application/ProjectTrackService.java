@@ -1,5 +1,7 @@
 package com.gdschongik.gdsc.domain.projecttrack.application;
 
+import com.gdschongik.gdsc.domain.image.application.CommonImageService;
+import com.gdschongik.gdsc.domain.image.domain.Image;
 import com.gdschongik.gdsc.domain.member.domain.Member;
 import com.gdschongik.gdsc.domain.member.domain.service.MemberValidator;
 import com.gdschongik.gdsc.domain.projecttrack.dao.ProjectTrackRepository;
@@ -23,6 +25,7 @@ public class ProjectTrackService {
     private final ProjectTrackRepository projectTrackRepository;
     private final MemberUtil memberUtil;
     private final MemberValidator memberValidator;
+    private final CommonImageService commonImageService;
 
     @Transactional
     public void createProjectTrack(ProjectTrackCreateRequest request) {
@@ -46,12 +49,13 @@ public class ProjectTrackService {
         List<ProjectTrackCreateRequest.ProjectItem> projects = request.projects();
         for (int index = 0; index < projects.size(); index++) {
             ProjectTrackCreateRequest.ProjectItem project = projects.get(index);
+            Image thumbnail = commonImageService.completeImage(project.thumbnailObjectKey());
             Project.create(
                     index + 1,
                     project.name(),
                     project.teamName(),
                     project.description(),
-                    project.thumbnailUrl(),
+                    thumbnail,
                     project.memberNames(),
                     project.feLink(),
                     project.beLink(),
