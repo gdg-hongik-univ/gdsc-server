@@ -65,6 +65,9 @@ public class Part extends BaseEntity {
     @OneToMany(mappedBy = "part", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<PartSession> partSessions = new ArrayList<>();
 
+    @OneToMany(mappedBy = "part", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<PartImage> images = new ArrayList<>();
+
     @Builder(access = AccessLevel.PRIVATE)
     private Part(
             Semester semester,
