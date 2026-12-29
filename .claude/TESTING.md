@@ -359,7 +359,7 @@ when(r2StorageClient.generateUploadUrl(any(ObjectKey.class), eq("image/png"))).t
 
 - `IntegrationTest`의 `@BeforeEach` 메서드에서 DB/Redis 정리 로직이 자동 활성화
 - 각 테스트 시작 전 `DatabaseCleaner`, `RedisCleaner` 실행
-- AUTO_INCREMENT 값을 1로 재설정
+- AUTO_INCREMENT 값을 1로 재설정 (`JOINED` 상속의 자식 테이블은 부모의 PK를 사용하므로 제외)
 - 테스트 간 데이터 격리 보장
 
 ### 이벤트 핸들러 테스트 주의사항

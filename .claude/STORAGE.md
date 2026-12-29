@@ -12,6 +12,7 @@
 | SDK | AWS SDK for Java v2 `software.amazon.awssdk:s3` (BOM `2.55.11`) |
 | 키 생성 Bean | `infra/storage/key/UUIDObjectKeyGenerator` (`ObjectKeyGenerator` 구현) |
 | 키 값 객체 | `domain/common/vo/ObjectKey` |
+| 이미지 엔티티 | `domain/image/domain/Image` (도메인별 이미지 엔티티의 부모) |
 | URL 발급 Bean | `infra/storage/client/R2StorageClient` |
 | 반환 DTO | `infra/storage/dto/PresignedUrlDto` |
 | 설정 파일 | `application-storage.yml` (`storage.r2.*`) |
@@ -28,13 +29,14 @@
 4. 서비스가 반환 DTO를 응답에 포함하고, 클라이언트가 R2에 직접 PUT 합니다.
 5. 다운로드 시 서비스가 보관한 문자열을 `ObjectKey`로 변환해 `R2StorageClient`를 호출하고 GET URL을 응답에 포함합니다.
 
-두 Bean은 로그인 사용자, HTTP 요청 컨텍스트, DB에 의존하지 않습니다.
+`ObjectKeyGenerator`와 `R2StorageClient`는 로그인 사용자, HTTP 요청 컨텍스트, DB에 의존하지 않습니다.
 **파일별 권한 검사, 허용 업로드 경로, 파일 종류 및 크기 정책은 호출하는 서비스의 책임입니다.**
 
 현재 구현에 포함하지 않는 항목은 다음과 같습니다.
 
-- REST 컨트롤러, 기존 도메인 응답 변경, 엔티티 및 DB 변경
-- 파일 메타데이터 저장, 업로드 완료 처리, 파일 존재 확인
+- 업로드 URL을 발급하는 REST 컨트롤러, 기존 도메인 응답 변경
+- 파일 메타데이터 저장, 파일 존재 확인
+- 대기 상태로 남은 이미지를 정리하는 스케줄러
 - 삭제, 목록 조회, multipart upload
 - 공개 버킷, CDN, 커스텀 도메인 구성
 
@@ -166,6 +168,101 @@ public record PresignedUrlDto(
 
 ---
 
+## 이미지 엔티티
+
+`Image`는 만료되는 URL 대신 object key와 상태를 보관하는 추상 엔티티입니다. 업로드만 하고 저장하지 않은 이미지를 DB에서 찾을 수 있도록 별도 엔티티로 관리합니다.
+
+> 엔티티와 테이블만 추가된 상태이며, 업로드 URL 발급과 파트 및 프로젝트 저장 로직에는 아직 적용되어 있지 않습니다.
+
+### 상속 구조
+
+`JOINED` 전략을 사용합니다. 공통 컬럼은 `image` 테이블에, 연결 대상의 FK는 도메인별 테이블에 저장합니다.
+
+| 엔티티 | 테이블 | `image_type` | 연결 대상 |
+|--------|--------|--------------|-----------|
+| `domain/image/domain/Image` | `image` | - | - |
+| `domain/part/domain/PartImage` | `part_image` | `PART` | `Part` |
+| `domain/projecttrack/domain/ProjectImage` | `project_image` | `PROJECT` | `Project` |
+
+- 자식 테이블의 PK는 `image` 테이블의 `image_id`를 그대로 사용합니다.
+- `ImageRepository`로 조회하면 도메인과 관계없이 모든 이미지가 실제 타입으로 반환됩니다.
+
+### 생명주기
+
+연결된 이미지는 연결 대상이 소유합니다. `Part`나 `Project`를 삭제하거나 `images`에서 이미지를 제거하면 DB의 이미지도 함께 삭제됩니다.
+
+- 연결 전인 `PENDING` 이미지는 소유자가 없으므로 단독으로 존재합니다.
+- **DB에서 삭제해도 R2 객체는 삭제되지 않습니다.** 삭제 또는 교체 기능을 추가할 때 R2 객체도 함께 삭제해야 합니다.
+
+### 상태
+
+| 상태 | 의미 | 바뀌는 시점 |
+|------|------|-------------|
+| `PENDING` | 아직 어떤 엔티티에도 연결되지 않은 이미지 | `createPending(ObjectKey)`로 생성할 때 |
+| `COMPLETED` | 다른 엔티티에 연결된 이미지 | `connect(...)`로 연결할 때 |
+
+- 이미 연결된 이미지를 다시 연결하면 `IMAGE_ALREADY_COMPLETED`(409) 예외가 발생합니다.
+- `COMPLETED`는 R2에 파일이 존재함을 보장하지 않습니다.
+
+### 새 도메인에 추가
+
+이미지를 소유하는 도메인마다 `{도메인}Image` 엔티티를 추가합니다. 한 장만 소유하더라도 같은 구조를 사용합니다.
+
+- `{도메인}Image`는 `Image`를 상속하고, `image` 패키지가 아닌 해당 도메인 패키지에 둡니다.
+- FK는 `{도메인}Image`가 `@ManyToOne`으로 가집니다.
+- 소유하는 엔티티는 `@OneToMany(mappedBy, cascade = ALL, orphanRemoval = true)`로 이미지의 생명주기를 관리합니다.
+- 양방향 `@OneToOne`은 사용하지 않습니다. `mappedBy` 쪽은 `LAZY`와 `default_batch_fetch_size`가 적용되지 않아 N+1이 발생합니다.
+
+```java
+@Entity
+@Getter
+@DiscriminatorValue("PART")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class PartImage extends Image {
+
+    // 파트에 연결되기 전에는 null
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "part_id", unique = true)
+    private Part part;
+
+    @Builder(access = AccessLevel.PRIVATE)
+    private PartImage(ObjectKey objectKey) {
+        super(objectKey);
+    }
+
+    public static PartImage createPending(ObjectKey objectKey) {
+        return PartImage.builder().objectKey(objectKey).build();
+    }
+
+    public void connect(Part part) {
+        complete();
+        this.part = part;
+        part.getImages().add(this);
+    }
+}
+```
+
+연결 대상에는 이미지 목록을 추가합니다.
+
+```java
+@OneToMany(mappedBy = "part", cascade = CascadeType.ALL, orphanRemoval = true)
+private List<PartImage> images = new ArrayList<>();
+```
+
+#### 소유하는 이미지 수에 따른 차이
+
+| 항목 | 한 장 (`Part`, `Project`) | 여러 장 |
+|------|---------------------------|---------|
+| FK 유니크 제약 | `unique = true` | 없음 |
+| 순서 | 필요 없음 | `position` 필드와 `@OrderBy("position asc")` 추가 |
+
+한 장만 소유하는 경우 다음 사항에 주의합니다.
+
+- 유니크 제약은 최대 한 장만 보장합니다. 이미지가 필수라면 요청 검증과, 엔티티 저장 및 이미지 연결을 한 트랜잭션에서 처리하는 것으로 보장합니다.
+- 이미지를 교체할 때는 기존 이미지를 제거하고 `flush()`한 뒤 새 이미지를 연결합니다. Hibernate가 `UPDATE`를 `DELETE`보다 먼저 실행하므로, 그렇지 않으면 유니크 제약을 위반할 수 있습니다.
+
+---
+
 ## 서비스 연동 예제
 
 아래 코드는 사용 예시이며 실제 도메인에는 아직 적용되어 있지 않습니다. `avatarObjectKey` 등은 가상의 필드입니다.
@@ -182,7 +279,7 @@ PresignedUrlDto upload = r2StorageClient.generateUploadUrl(uploadKey, "image/png
 String storedKey = upload.objectKey();
 
 // 파일을 조회할 권한을 검사한 뒤 다운로드 URL을 발급한다.
-String downloadUrl = r2StorageClient.generateDownloadUrl(new ObjectKey(storedKey)).url();
+String downloadUrl = r2StorageClient.generateDownloadUrl(ObjectKey.from(storedKey)).url();
 ```
 
 ### DTO 전체를 응답에 포함
@@ -235,7 +332,7 @@ public record MemberProfileResponse(Long memberId, String name, String avatarUrl
 
 // 서비스: 조회 권한을 확인한 뒤 보관 중인 object key로 URL을 새로 발급한다.
 String avatarUrl = r2StorageClient
-        .generateDownloadUrl(new ObjectKey(member.getAvatarObjectKey()))
+        .generateDownloadUrl(ObjectKey.from(member.getAvatarObjectKey()))
         .url();
 return MemberProfileResponse.of(member, avatarUrl);
 ```
@@ -412,7 +509,7 @@ class R2DevSmokeCheck {
                     ObjectKey key = generator.generate("member");
                     PresignedUrlDto upload = client.generateUploadUrl(key, "text/plain");
                     System.out.println(upload);
-                    System.out.println(client.generateDownloadUrl(new ObjectKey(upload.objectKey())));
+                    System.out.println(client.generateDownloadUrl(ObjectKey.from(upload.objectKey())));
                 });
     }
 }
