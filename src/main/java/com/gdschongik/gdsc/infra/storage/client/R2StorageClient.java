@@ -39,7 +39,7 @@ public class R2StorageClient {
      */
     public PresignedUrlDto generateUploadUrl(ObjectKey objectKey, String contentType) {
         validateObjectKeyNotNull(objectKey);
-        String key = objectKey.value();
+        String key = objectKey.getValue();
         String validContentType = normalizeContentType(contentType);
         PutObjectPresignRequest presignRequest = createPutPresignRequest(key, validContentType);
 
@@ -51,7 +51,7 @@ public class R2StorageClient {
      */
     public PresignedUrlDto generateDownloadUrl(ObjectKey objectKey) {
         validateObjectKeyNotNull(objectKey);
-        String key = objectKey.value();
+        String key = objectKey.getValue();
         GetObjectPresignRequest presignRequest = createGetPresignRequest(key);
 
         return toPresignedUrlDto(key, presign(() -> s3Presigner.presignGetObject(presignRequest)));
