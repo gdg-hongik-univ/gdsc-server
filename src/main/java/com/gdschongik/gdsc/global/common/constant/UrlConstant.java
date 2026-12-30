@@ -14,12 +14,14 @@ public class UrlConstant {
     public static final String PROD_CLIENT_STUDY_URL = "https://study.wawoo.dev";
     public static final String PROD_CLIENT_STUDY_MENTOR_URL = "https://mentor.study.wawoo.dev";
     public static final String PROD_CLIENT_EVENT_URL = "https://event.wawoo.dev";
+    public static final String PROD_CLIENT_LANDING_URL = "https://gdghongik.com";
 
     public static final String DEV_CLIENT_ONBOARDING_URL = "https://dev-onboarding.wawoo.dev";
     public static final String DEV_CLIENT_ADMIN_URL = "https://dev-admin.wawoo.dev";
     public static final String DEV_CLIENT_STUDY_URL = "https://dev-study.wawoo.dev";
     public static final String DEV_CLIENT_STUDY_MENTOR_URL = "https://dev-mentor.study.wawoo.dev";
     public static final String DEV_CLIENT_EVENT_URL = "https://dev-event.wawoo.dev";
+    public static final String DEV_CLIENT_LANDING_URL = "https://dev-landing.gdghongik.com";
 
     public static final String LOCAL_CLIENT_ONBOARDING_URL = "https://local-onboarding.wawoo.dev";
     public static final String LOCAL_CLIENT_ADMIN_URL = "https://local-admin.wawoo.dev";
@@ -37,14 +39,16 @@ public class UrlConstant {
             PROD_CLIENT_ADMIN_URL,
             PROD_CLIENT_STUDY_URL,
             PROD_CLIENT_STUDY_MENTOR_URL,
-            PROD_CLIENT_EVENT_URL);
+            PROD_CLIENT_EVENT_URL,
+            PROD_CLIENT_LANDING_URL);
 
     public static final List<String> DEV_CLIENT_URLS = List.of(
             DEV_CLIENT_ONBOARDING_URL,
             DEV_CLIENT_ADMIN_URL,
             DEV_CLIENT_STUDY_URL,
             DEV_CLIENT_STUDY_MENTOR_URL,
-            DEV_CLIENT_EVENT_URL);
+            DEV_CLIENT_EVENT_URL,
+            DEV_CLIENT_LANDING_URL);
 
     public static final List<String> LOCAL_CLIENT_URLS = List.of(
             LOCAL_CLIENT_ONBOARDING_URL,
