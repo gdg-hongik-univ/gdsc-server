@@ -6,6 +6,8 @@ import static com.gdschongik.gdsc.domain.member.domain.MemberStudyRole.MENTOR;
 import static com.gdschongik.gdsc.global.common.constant.TestCouponConstant.*;
 import static com.gdschongik.gdsc.global.common.constant.TestEventConstant.*;
 import static com.gdschongik.gdsc.global.common.constant.TestMemberConstant.*;
+import static com.gdschongik.gdsc.global.common.constant.TestPartConstant.*;
+import static com.gdschongik.gdsc.global.common.constant.TestProjectTrackConstant.*;
 import static com.gdschongik.gdsc.global.common.constant.TestRecruitmentConstant.*;
 import static com.gdschongik.gdsc.global.common.constant.TestStudyConstant.*;
 import static com.gdschongik.gdsc.global.common.constant.TestTemporalConstant.*;
@@ -22,6 +24,9 @@ import com.gdschongik.gdsc.domain.event.domain.Event;
 import com.gdschongik.gdsc.domain.event.domain.UsageStatus;
 import com.gdschongik.gdsc.domain.member.domain.Member;
 import com.gdschongik.gdsc.domain.membership.domain.Membership;
+import com.gdschongik.gdsc.domain.part.domain.Part;
+import com.gdschongik.gdsc.domain.projecttrack.domain.Project;
+import com.gdschongik.gdsc.domain.projecttrack.domain.ProjectTrack;
 import com.gdschongik.gdsc.domain.recruitment.domain.Recruitment;
 import com.gdschongik.gdsc.domain.recruitment.domain.RecruitmentRound;
 import com.gdschongik.gdsc.domain.recruitment.domain.RoundType;
@@ -152,5 +157,32 @@ public class FixtureHelper {
         setId(event, id);
         ReflectionTestUtils.setField(event, "afterPartyStatus", UsageStatus.DISABLED);
         return event;
+    }
+
+    public Part createPart(Long id) {
+        Part part = Part.create(
+                PART_SEMESTER, PART_TYPE, PART_THUMBNAIL_URL, PART_LEAD_NAME, PART_INTRODUCTIONS, PART_RECOMMENDATIONS);
+
+        setId(part, id);
+        return part;
+    }
+
+    public Project createProject(Long id) {
+        ProjectTrack projectTrack =
+                ProjectTrack.create(PROJECT_TRACK_SEMESTER, PROJECT_TRACK_LEAD_NAME, PROJECT_TRACK_MENTOR_NAMES);
+        Project project = Project.create(
+                1,
+                PROJECT_NAME,
+                PROJECT_TEAM_NAME,
+                PROJECT_DESCRIPTION,
+                PROJECT_THUMBNAIL_URL,
+                PROJECT_MEMBER_NAMES,
+                PROJECT_FE_LINK,
+                PROJECT_BE_LINK,
+                PROJECT_AI_LINK,
+                projectTrack);
+
+        setId(project, id);
+        return project;
     }
 }

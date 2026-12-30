@@ -1,7 +1,6 @@
 package com.gdschongik.gdsc.domain.image.domain;
 
 import static com.gdschongik.gdsc.global.common.constant.TestImageConstant.*;
-import static com.gdschongik.gdsc.global.common.constant.TestPartConstant.*;
 import static com.gdschongik.gdsc.global.exception.ErrorCode.*;
 import static org.assertj.core.api.Assertions.*;
 
@@ -9,15 +8,13 @@ import com.gdschongik.gdsc.domain.common.vo.ObjectKey;
 import com.gdschongik.gdsc.domain.part.domain.Part;
 import com.gdschongik.gdsc.domain.part.domain.PartImage;
 import com.gdschongik.gdsc.global.exception.CustomException;
+import com.gdschongik.gdsc.helper.FixtureHelper;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class ImageTest {
 
-    private Part createPart() {
-        return Part.create(
-                PART_SEMESTER, PART_TYPE, PART_THUMBNAIL_URL, PART_LEAD_NAME, PART_INTRODUCTIONS, PART_RECOMMENDATIONS);
-    }
+    FixtureHelper fixtureHelper = new FixtureHelper();
 
     @Nested
     class 이미지_생성할때 {
@@ -37,8 +34,8 @@ class ImageTest {
         @Test
         void 이미_연결된_이미지면_실패한다() {
             // given
-            Part part = createPart();
-            Part otherPart = createPart();
+            Part part = fixtureHelper.createPart(1L);
+            Part otherPart = fixtureHelper.createPart(2L);
             PartImage image = PartImage.createPending(ObjectKey.from(PART_IMAGE_OBJECT_KEY));
             image.connect(part);
 
