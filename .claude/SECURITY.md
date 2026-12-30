@@ -227,6 +227,8 @@ JWT 토큰을 검증하고 SecurityContext에 인증 정보를 설정합니다.
 | `/gdsc-actuator/**` | 헬스 체크 (Actuator) |
 | `/onboarding/verify-email` | 이메일 인증 (비로그인 상태에서 접근) |
 | `/participant/**` | 참가자 공개 API |
+| `/common/parts/**` | 파트 조회 공개 API |
+| `/common/project-tracks/**` | 프로젝트 트랙 조회 공개 API |
 | `/test/**` | 테스트용 |
 
 ### 인증 필요 (권한 무관)
