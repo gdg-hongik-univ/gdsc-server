@@ -64,6 +64,10 @@ public class DatabaseCleaner implements InitializingBean {
         Statement statement = conn.createStatement();
         statement.executeUpdate("SET REFERENTIAL_INTEGRITY FALSE");
 
+        // 엔티티 목록에서 누락되는 @ElementCollection 테이블을 초기화한다.
+        statement.executeUpdate("TRUNCATE TABLE project_track_mentor");
+        statement.executeUpdate("TRUNCATE TABLE project_member");
+
         for (String name : tableNames) {
             // TODO: 엔티티 이름 -> 테이블 이름 변환 로직 대신 실제 테이블 이름을 메타데이터로부터 가져오도록 개선
             if (name.equals("default_jpa_event_publication")) {

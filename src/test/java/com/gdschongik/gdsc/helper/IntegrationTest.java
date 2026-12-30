@@ -4,6 +4,7 @@ import static com.gdschongik.gdsc.domain.member.domain.Department.*;
 import static com.gdschongik.gdsc.global.common.constant.TestCouponConstant.*;
 import static com.gdschongik.gdsc.global.common.constant.TestEventConstant.*;
 import static com.gdschongik.gdsc.global.common.constant.TestMemberConstant.*;
+import static com.gdschongik.gdsc.global.common.constant.TestProjectTrackConstant.*;
 import static com.gdschongik.gdsc.global.common.constant.TestRecruitmentConstant.*;
 import static com.gdschongik.gdsc.global.common.constant.TestStudyConstant.*;
 import static com.gdschongik.gdsc.global.common.constant.TestTemporalConstant.*;
@@ -32,12 +33,17 @@ import com.gdschongik.gdsc.domain.member.domain.MemberRole;
 import com.gdschongik.gdsc.domain.member.domain.MemberStudyRole;
 import com.gdschongik.gdsc.domain.membership.dao.MembershipRepository;
 import com.gdschongik.gdsc.domain.membership.domain.Membership;
+import com.gdschongik.gdsc.domain.projecttrack.dao.ProjectTrackRepository;
+import com.gdschongik.gdsc.domain.projecttrack.domain.Project;
+import com.gdschongik.gdsc.domain.projecttrack.domain.ProjectTrack;
 import com.gdschongik.gdsc.domain.recruitment.application.OnboardingRecruitmentService;
 import com.gdschongik.gdsc.domain.recruitment.dao.RecruitmentRepository;
 import com.gdschongik.gdsc.domain.recruitment.dao.RecruitmentRoundRepository;
 import com.gdschongik.gdsc.domain.recruitment.domain.Recruitment;
 import com.gdschongik.gdsc.domain.recruitment.domain.RecruitmentRound;
 import com.gdschongik.gdsc.domain.recruitment.domain.RoundType;
+import com.gdschongik.gdsc.domain.statistic.dao.CommunityStatisticRepository;
+import com.gdschongik.gdsc.domain.statistic.domain.CommunityStatistic;
 import com.gdschongik.gdsc.domain.study.dao.StudyHistoryRepository;
 import com.gdschongik.gdsc.domain.study.dao.StudyRepository;
 import com.gdschongik.gdsc.domain.study.domain.Study;
@@ -101,6 +107,12 @@ public abstract class IntegrationTest {
 
     @Autowired
     protected EventRepository eventRepository;
+
+    @Autowired
+    protected CommunityStatisticRepository communityStatisticRepository;
+
+    @Autowired
+    protected ProjectTrackRepository projectTrackRepository;
 
     @MockBean
     protected OnboardingRecruitmentService onboardingRecruitmentService;
@@ -303,5 +315,30 @@ public abstract class IntegrationTest {
                 AFTER_PARTY_MAX_APPLICATION_COUNT);
 
         return eventRepository.save(event);
+    }
+
+    protected ProjectTrack createProjectTrack(Semester semester, int projectCount) {
+        ProjectTrack track = ProjectTrack.create(semester, PROJECT_TRACK_LEAD_NAME, PROJECT_TRACK_MENTOR_NAMES);
+        for (int position = 0; position < projectCount; position++) {
+            Project.create(
+                    position,
+                    PROJECT_NAME,
+                    PROJECT_TEAM_NAME,
+                    PROJECT_DESCRIPTION,
+                    PROJECT_THUMBNAIL_URL,
+                    PROJECT_MEMBER_NAMES,
+                    PROJECT_FE_LINK,
+                    PROJECT_BE_LINK,
+                    PROJECT_AI_LINK,
+                    track);
+        }
+        return projectTrackRepository.save(track);
+    }
+
+    protected CommunityStatistic createCommunityStatistic(
+            int totalMemberCount, int totalProjectCount, int totalSeminarCount) {
+        CommunityStatistic communityStatistic =
+                CommunityStatistic.create(totalMemberCount, totalProjectCount, totalSeminarCount);
+        return communityStatisticRepository.save(communityStatistic);
     }
 }

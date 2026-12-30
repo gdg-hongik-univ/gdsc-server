@@ -6,4 +6,6 @@ import java.util.List;
 public interface ProjectTrackCustomRepository {
 
     List<ProjectTrackSemesterResponse> findAllProjectTrackSemesters();
+
+    long countAllProjects();
 }

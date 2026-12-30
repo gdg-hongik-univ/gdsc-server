@@ -5,6 +5,7 @@ import static com.gdschongik.gdsc.global.exception.ErrorCode.*;
 import com.gdschongik.gdsc.domain.member.dao.MemberRepository;
 import com.gdschongik.gdsc.domain.member.domain.Member;
 import com.gdschongik.gdsc.domain.member.domain.service.MemberValidator;
+import com.gdschongik.gdsc.domain.projecttrack.dao.ProjectTrackRepository;
 import com.gdschongik.gdsc.domain.statistic.dao.CommunityStatisticRepository;
 import com.gdschongik.gdsc.domain.statistic.domain.CommunityStatistic;
 import com.gdschongik.gdsc.domain.statistic.dto.response.CommunityStatisticResponse;
@@ -22,6 +23,7 @@ public class CommunityStatisticService {
 
     private final CommunityStatisticRepository communityStatisticRepository;
     private final MemberRepository memberRepository;
+    private final ProjectTrackRepository projectTrackRepository;
     private final MemberValidator memberValidator;
 
     // todo: 세미나 도메인 생기면 updateCommunityStatistic로 통합
@@ -53,18 +55,22 @@ public class CommunityStatisticService {
         return CommunityStatisticResponse.from(communityStatistic);
     }
 
-    // todo: 프로젝트 도메인 생성 후 프로젝트 수 집계 로직 추가
     @Transactional
     public void updateCommunityStatistic() {
         int totalMemberCount = (int) memberRepository.count();
+        int totalProjectCount = (int) projectTrackRepository.countAllProjects();
 
         CommunityStatistic communityStatistic = communityStatisticRepository
                 .findTopByOrderByIdAsc()
                 .orElseThrow(() -> new CustomException(COMMUNITY_STATISTIC_NOT_FOUND));
 
         communityStatistic.updateTotalMemberCount(totalMemberCount);
+        communityStatistic.updateTotalProjectCount(totalProjectCount);
         communityStatisticRepository.save(communityStatistic);
 
-        log.info("[CommunityStatisticService] 커뮤니티 통계 최신화: totalMemberCount={}", totalMemberCount);
+        log.info(
+                "[CommunityStatisticService] 커뮤니티 통계 최신화: totalMemberCount={}, totalProjectCount={}",
+                totalMemberCount,
+                totalProjectCount);
     }
 }
