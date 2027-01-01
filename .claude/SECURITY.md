@@ -295,7 +295,7 @@ JWT 토큰을 검증하고 SecurityContext에 인증 정보를 설정합니다.
 
 | 환경 | 허용 Origin |
 |------|-------------|
-| **prod** | `https://onboarding.wawoo.dev`, `https://admin.wawoo.dev`, `https://study.wawoo.dev`, `https://mentor.study.wawoo.dev`, `https://event.wawoo.dev` |
+| **prod** | `https://onboarding.wawoo.dev`, `https://admin.wawoo.dev`, `https://study.wawoo.dev`, `https://mentor.study.wawoo.dev`, `https://event.wawoo.dev`, `https://gdghongik.com` |
 | **dev** | DEV_CLIENT_URLS + LOCAL_CLIENT_URLS + 서버 URL |
 | **local** | LOCAL_CLIENT_URLS (dev-*, local-*, localhost) |
 
