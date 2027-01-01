@@ -19,5 +19,7 @@ public class RegexConstant {
 
     public static final String VERIFICATION_CODE = "^[0-9]{6}$";
 
+    public static final String IMAGE_CONTENT_TYPE = "^image/(png|jpeg|webp)$";
+
     private RegexConstant() {}
 }
