@@ -17,6 +17,6 @@ public class UUIDObjectKeyGenerator implements ObjectKeyGenerator {
             throw new CustomException(STORAGE_INVALID_PATH);
         }
 
-        return new ObjectKey(prefix + OBJECT_KEY_DELIMITER + UUID.randomUUID());
+        return ObjectKey.from(prefix + OBJECT_KEY_DELIMITER + UUID.randomUUID());
     }
 }

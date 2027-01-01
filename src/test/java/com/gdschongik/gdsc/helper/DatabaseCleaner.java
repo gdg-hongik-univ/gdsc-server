@@ -21,6 +21,8 @@ public class DatabaseCleaner implements InitializingBean {
 
     private List<String> tableNames;
 
+    private List<String> joinedChildTableNames;
+
     @Override
     public void afterPropertiesSet() {
         em.unwrap(Session.class).doWork(this::extractTableNames);
@@ -30,6 +32,18 @@ public class DatabaseCleaner implements InitializingBean {
         tableNames = em.getMetamodel().getEntities().stream()
                 .map(DatabaseCleaner::getTableName)
                 .toList();
+
+        joinedChildTableNames = em.getMetamodel().getEntities().stream()
+                .filter(DatabaseCleaner::isJoinedChild)
+                .map(DatabaseCleaner::getTableName)
+                .toList();
+    }
+
+    /**
+     * 엔티티 상속에 JOINED 전략만 사용한다고 가정
+     */
+    private static boolean isJoinedChild(EntityType<?> entity) {
+        return entity.getSupertype() instanceof EntityType;
     }
 
     private static String getTableName(EntityType<?> entity) {
@@ -77,6 +91,12 @@ public class DatabaseCleaner implements InitializingBean {
             }
 
             statement.executeUpdate(String.format("TRUNCATE TABLE %s", name));
+
+            // 부모의 PK를 그대로 사용하여 초기화할 자동 증가 값이 없음
+            if (joinedChildTableNames.contains(name)) {
+                continue;
+            }
+
             statement.executeUpdate(String.format("ALTER TABLE %s ALTER COLUMN %s_id RESTART WITH 1", name, name));
         }
 
