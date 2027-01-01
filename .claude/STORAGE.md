@@ -277,7 +277,7 @@ private List<PartImage> images = new ArrayList<>();
 
 ## 서비스 연동 예제
 
-아래 코드는 사용 예시이며 실제 도메인에는 아직 적용되어 있지 않습니다. `avatarObjectKey` 등은 가상의 필드입니다.
+아래 코드는 가상의 회원 아바타를 기준으로 한 사용 예시입니다. 실제 적용 사례는 [업로드 URL 발급 API](#업로드-url-발급-api)를 참고하세요.
 
 ### 기본 흐름
 
@@ -311,7 +311,7 @@ public class MemberAvatarService {
 
     public AvatarUploadUrlResponse createAvatarUploadUrl(String contentType) {
         memberUtil.getCurrentMember();
-        // 허용 파일 종류 등 도메인 정책은 서비스에서 검사한다.
+        // contentType의 허용 여부는 요청 DTO에서 검증한다.
         ObjectKey key = objectKeyGenerator.generate(MEMBER_OBJECT_KEY_PREFIX);
         return new AvatarUploadUrlResponse(r2StorageClient.generateUploadUrl(key, contentType));
     }
