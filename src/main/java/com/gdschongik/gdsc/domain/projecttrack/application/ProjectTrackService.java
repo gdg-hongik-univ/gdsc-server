@@ -94,7 +94,7 @@ public class ProjectTrackService {
 
         log.info("[ProjectTrackService] 프로젝트 이미지 업로드 URL 발급: imageId={}", projectImage.getId());
 
-        return ImageUploadUrlResponse.of(upload);
+        return ImageUploadUrlResponse.from(upload);
     }
 
     /**

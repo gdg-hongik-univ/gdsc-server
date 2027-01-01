@@ -77,7 +77,7 @@ public class PartService {
 
         log.info("[PartService] 파트 이미지 업로드 URL 발급: imageId={}", partImage.getId());
 
-        return ImageUploadUrlResponse.of(upload);
+        return ImageUploadUrlResponse.from(upload);
     }
 
     /**
