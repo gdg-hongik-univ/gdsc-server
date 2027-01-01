@@ -30,11 +30,11 @@
 5. 다운로드 시 서비스가 보관한 문자열을 `ObjectKey`로 변환해 `R2StorageClient`를 호출하고 GET URL을 응답에 포함합니다.
 
 `ObjectKeyGenerator`와 `R2StorageClient`는 로그인 사용자, HTTP 요청 컨텍스트, DB에 의존하지 않습니다.
-**파일별 권한 검사, 허용 업로드 경로, 파일 종류 및 크기 정책은 호출하는 서비스의 책임입니다.**
+**파일별 권한 검사, 허용 업로드 경로, 파일 종류 및 크기 정책은 호출하는 도메인의 책임입니다.** 이미지의 종류는 `ImageUploadUrlRequest`에서 검증합니다.
 
 현재 구현에 포함하지 않는 항목은 다음과 같습니다.
 
-- 업로드 URL을 발급하는 REST 컨트롤러, 기존 도메인 응답 변경
+- 기존 도메인 응답 변경
 - 파일 메타데이터 저장, 파일 존재 확인
 - 대기 상태로 남은 이미지를 정리하는 스케줄러
 - 삭제, 목록 조회, multipart upload
@@ -172,7 +172,19 @@ public record PresignedUrlDto(
 
 `Image`는 만료되는 URL 대신 object key와 상태를 보관하는 추상 엔티티입니다. 업로드만 하고 저장하지 않은 이미지를 DB에서 찾을 수 있도록 별도 엔티티로 관리합니다.
 
-> 엔티티와 테이블만 추가된 상태이며, 업로드 URL 발급과 파트 및 프로젝트 저장 로직에는 아직 적용되어 있지 않습니다.
+> 업로드 URL 발급에만 적용된 상태이며, 파트 및 프로젝트 저장 로직에는 아직 적용되어 있지 않습니다.
+
+### 업로드 URL 발급 API
+
+어드민만 호출할 수 있으며, URL을 발급할 때 해당 이미지를 `PENDING` 상태로 저장합니다.
+
+| API | 저장하는 엔티티 | object key |
+|-----|-----------------|------------|
+| `POST /admin/parts/images/upload-url` | `PartImage` | `part/{UUID}` |
+| `POST /admin/project-tracks/projects/images/upload-url` | `ProjectImage` | `project/{UUID}` |
+
+- 요청의 `contentType`은 `image/png`, `image/jpeg`, `image/webp`만 허용합니다. 그 외에는 `METHOD_ARGUMENT_INVALID`(400) 예외가 발생합니다.
+- 응답의 `upload`는 [`PresignedUrlDto`](#반환-dto)입니다.
 
 ### 상속 구조
 
