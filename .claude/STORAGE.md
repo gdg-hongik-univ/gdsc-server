@@ -14,6 +14,7 @@
 | 키 값 객체 | `domain/common/vo/ObjectKey` |
 | 이미지 엔티티 | `domain/image/domain/Image` (도메인별 이미지 엔티티의 부모) |
 | URL 발급 Bean | `infra/storage/client/R2StorageClient` |
+| 이미지 서비스 | `domain/image/application/ImageService` (업로드 URL 발급과 이미지 저장) |
 | 반환 DTO | `infra/storage/dto/PresignedUrlDto` |
 | 설정 파일 | `application-storage.yml` (`storage.r2.*`) |
 | `S3Presigner` 구성 | `global/config/R2StorageConfig` |
@@ -185,6 +186,14 @@ public record PresignedUrlDto(
 
 - 요청의 `contentType`은 `image/png`, `image/jpeg`, `image/webp`만 허용합니다. 그 외에는 `METHOD_ARGUMENT_INVALID`(400) 예외가 발생합니다.
 - 응답의 `upload`는 [`PresignedUrlDto`](#반환-dto)입니다.
+
+도메인 서비스는 권한을 확인하고 이미지를 생성한 뒤 `ImageService`를 호출합니다. `ImageService`는 URL 발급과 이미지 저장을 함께 처리하며, 응답 DTO로 변환하는 것은 도메인 서비스의 책임입니다.
+
+```java
+ObjectKey objectKey = objectKeyGenerator.generate(PART_OBJECT_KEY_PREFIX);
+PartImage partImage = PartImage.createPending(objectKey);
+PresignedUrlDto upload = imageService.createUploadUrl(partImage, request.contentType());
+```
 
 ### 상속 구조
 
@@ -502,7 +511,7 @@ R2 API 토큰을 환경별로 발급합니다.
 
 `IntegrationTest`의 R2 mock은 실제 URL 서명이나 파일 전송을 수행하지 않습니다. 실제 R2 동작은 아래 절차로 **dev 버킷에서** 확인합니다. 검증 목적으로 prod 버킷에 파일을 쓰지 않습니다.
 
-현재는 `R2StorageClient`를 호출하는 API가 없으므로, 아래 임시 테스트로 dev 설정의 URL을 발급할 수 있습니다. 이 확인은 `IntegrationTest`를 상속하지 않고 dev 접속 정보로 실제 클라이언트와 서명기를 사용합니다. **확인 후 삭제하고 커밋하지 않습니다.**
+다운로드 URL을 발급하는 API는 아직 없으므로, 아래 임시 테스트로 dev 설정의 URL을 발급할 수 있습니다. 이 확인은 `IntegrationTest`를 상속하지 않고 dev 접속 정보로 실제 클라이언트와 서명기를 사용합니다. **확인 후 삭제하고 커밋하지 않습니다.**
 
 ```java
 // 임시 확인용. dev R2 값을 OS 환경 변수로 주입한 뒤 실행하고, 확인 후 삭제한다.
