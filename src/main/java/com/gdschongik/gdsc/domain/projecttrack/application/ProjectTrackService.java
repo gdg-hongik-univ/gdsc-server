@@ -1,17 +1,26 @@
 package com.gdschongik.gdsc.domain.projecttrack.application;
 
+import static com.gdschongik.gdsc.global.common.constant.StorageConstant.*;
+
 import com.gdschongik.gdsc.domain.common.model.SemesterType;
+import com.gdschongik.gdsc.domain.common.vo.ObjectKey;
 import com.gdschongik.gdsc.domain.common.vo.Semester;
+import com.gdschongik.gdsc.domain.image.application.ImageService;
+import com.gdschongik.gdsc.domain.image.dto.request.ImageUploadUrlRequest;
+import com.gdschongik.gdsc.domain.image.dto.response.ImageUploadUrlResponse;
 import com.gdschongik.gdsc.domain.member.domain.Member;
 import com.gdschongik.gdsc.domain.member.domain.service.MemberValidator;
 import com.gdschongik.gdsc.domain.projecttrack.dao.ProjectTrackRepository;
 import com.gdschongik.gdsc.domain.projecttrack.domain.Course;
 import com.gdschongik.gdsc.domain.projecttrack.domain.Project;
+import com.gdschongik.gdsc.domain.projecttrack.domain.ProjectImage;
 import com.gdschongik.gdsc.domain.projecttrack.domain.ProjectTrack;
 import com.gdschongik.gdsc.domain.projecttrack.dto.request.ProjectTrackCreateRequest;
 import com.gdschongik.gdsc.domain.projecttrack.dto.response.ProjectTrackResponse;
 import com.gdschongik.gdsc.domain.projecttrack.dto.response.ProjectTrackSemesterResponse;
 import com.gdschongik.gdsc.global.util.MemberUtil;
+import com.gdschongik.gdsc.infra.storage.dto.PresignedUrlDto;
+import com.gdschongik.gdsc.infra.storage.key.ObjectKeyGenerator;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,6 +36,8 @@ public class ProjectTrackService {
     private final ProjectTrackRepository projectTrackRepository;
     private final MemberUtil memberUtil;
     private final MemberValidator memberValidator;
+    private final ObjectKeyGenerator objectKeyGenerator;
+    private final ImageService imageService;
 
     @Transactional
     public void createProjectTrack(ProjectTrackCreateRequest request) {
@@ -66,6 +77,20 @@ public class ProjectTrackService {
         projectTrackRepository.save(projectTrack);
 
         log.info("[ProjectTrackService] 프로젝트 트랙 생성: projectTrackId={}", projectTrack.getId());
+    }
+
+    @Transactional
+    public ImageUploadUrlResponse createProjectImageUploadUrl(ImageUploadUrlRequest request) {
+        Member currentMember = memberUtil.getCurrentMember();
+        memberValidator.validateAdminPermission(currentMember.getManageRole());
+
+        ObjectKey objectKey = objectKeyGenerator.generate(PROJECT_OBJECT_KEY_PREFIX);
+        ProjectImage projectImage = ProjectImage.createPending(objectKey);
+        PresignedUrlDto upload = imageService.createUploadUrl(projectImage, request.contentType());
+
+        log.info("[ProjectTrackService] 프로젝트 이미지 업로드 URL 발급: imageId={}", projectImage.getId());
+
+        return ImageUploadUrlResponse.from(upload);
     }
 
     /**

@@ -14,6 +14,7 @@
 | 키 값 객체 | `domain/common/vo/ObjectKey` |
 | 이미지 엔티티 | `domain/image/domain/Image` (도메인별 이미지 엔티티의 부모) |
 | URL 발급 Bean | `infra/storage/client/R2StorageClient` |
+| 이미지 서비스 | `domain/image/application/ImageService` (업로드 URL 발급과 이미지 저장) |
 | 반환 DTO | `infra/storage/dto/PresignedUrlDto` |
 | 설정 파일 | `application-storage.yml` (`storage.r2.*`) |
 | `S3Presigner` 구성 | `global/config/R2StorageConfig` |
@@ -30,11 +31,11 @@
 5. 다운로드 시 서비스가 보관한 문자열을 `ObjectKey`로 변환해 `R2StorageClient`를 호출하고 GET URL을 응답에 포함합니다.
 
 `ObjectKeyGenerator`와 `R2StorageClient`는 로그인 사용자, HTTP 요청 컨텍스트, DB에 의존하지 않습니다.
-**파일별 권한 검사, 허용 업로드 경로, 파일 종류 및 크기 정책은 호출하는 서비스의 책임입니다.**
+**파일별 권한 검사, 허용 업로드 경로, 파일 종류 및 크기 정책은 호출하는 도메인의 책임입니다.** 이미지의 종류는 `ImageUploadUrlRequest`에서 검증합니다.
 
 현재 구현에 포함하지 않는 항목은 다음과 같습니다.
 
-- 업로드 URL을 발급하는 REST 컨트롤러, 기존 도메인 응답 변경
+- 기존 도메인 응답 변경
 - 파일 메타데이터 저장, 파일 존재 확인
 - 대기 상태로 남은 이미지를 정리하는 스케줄러
 - 삭제, 목록 조회, multipart upload
@@ -172,7 +173,27 @@ public record PresignedUrlDto(
 
 `Image`는 만료되는 URL 대신 object key와 상태를 보관하는 추상 엔티티입니다. 업로드만 하고 저장하지 않은 이미지를 DB에서 찾을 수 있도록 별도 엔티티로 관리합니다.
 
-> 엔티티와 테이블만 추가된 상태이며, 업로드 URL 발급과 파트 및 프로젝트 저장 로직에는 아직 적용되어 있지 않습니다.
+> 업로드 URL 발급에만 적용된 상태이며, 파트 및 프로젝트 저장 로직에는 아직 적용되어 있지 않습니다.
+
+### 업로드 URL 발급 API
+
+어드민만 호출할 수 있으며, URL을 발급할 때 해당 이미지를 `PENDING` 상태로 저장합니다.
+
+| API | 저장하는 엔티티 | object key |
+|-----|-----------------|------------|
+| `POST /admin/parts/images/upload-url` | `PartImage` | `part/{UUID}` |
+| `POST /admin/project-tracks/projects/images/upload-url` | `ProjectImage` | `project/{UUID}` |
+
+- 요청의 `contentType`은 `image/png`, `image/jpeg`, `image/webp`만 허용합니다. 그 외에는 `METHOD_ARGUMENT_INVALID`(400) 예외가 발생합니다.
+- 응답의 `upload`는 [`PresignedUrlDto`](#반환-dto)입니다.
+
+도메인 서비스는 권한을 확인하고 이미지를 생성한 뒤 `ImageService`를 호출합니다. `ImageService`는 URL 발급과 이미지 저장을 함께 처리하며, 응답 DTO로 변환하는 것은 도메인 서비스의 책임입니다.
+
+```java
+ObjectKey objectKey = objectKeyGenerator.generate(PART_OBJECT_KEY_PREFIX);
+PartImage partImage = PartImage.createPending(objectKey);
+PresignedUrlDto upload = imageService.createUploadUrl(partImage, request.contentType());
+```
 
 ### 상속 구조
 
@@ -265,7 +286,7 @@ private List<PartImage> images = new ArrayList<>();
 
 ## 서비스 연동 예제
 
-아래 코드는 사용 예시이며 실제 도메인에는 아직 적용되어 있지 않습니다. `avatarObjectKey` 등은 가상의 필드입니다.
+아래 코드는 가상의 회원 아바타를 기준으로 한 사용 예시입니다. 실제 적용 사례는 [업로드 URL 발급 API](#업로드-url-발급-api)를 참고하세요.
 
 ### 기본 흐름
 
@@ -299,7 +320,7 @@ public class MemberAvatarService {
 
     public AvatarUploadUrlResponse createAvatarUploadUrl(String contentType) {
         memberUtil.getCurrentMember();
-        // 허용 파일 종류 등 도메인 정책은 서비스에서 검사한다.
+        // contentType의 허용 여부는 요청 DTO에서 검증한다.
         ObjectKey key = objectKeyGenerator.generate(MEMBER_OBJECT_KEY_PREFIX);
         return new AvatarUploadUrlResponse(r2StorageClient.generateUploadUrl(key, contentType));
     }
@@ -490,7 +511,7 @@ R2 API 토큰을 환경별로 발급합니다.
 
 `IntegrationTest`의 R2 mock은 실제 URL 서명이나 파일 전송을 수행하지 않습니다. 실제 R2 동작은 아래 절차로 **dev 버킷에서** 확인합니다. 검증 목적으로 prod 버킷에 파일을 쓰지 않습니다.
 
-현재는 `R2StorageClient`를 호출하는 API가 없으므로, 아래 임시 테스트로 dev 설정의 URL을 발급할 수 있습니다. 이 확인은 `IntegrationTest`를 상속하지 않고 dev 접속 정보로 실제 클라이언트와 서명기를 사용합니다. **확인 후 삭제하고 커밋하지 않습니다.**
+다운로드 URL을 발급하는 API는 아직 없으므로, 아래 임시 테스트로 dev 설정의 URL을 발급할 수 있습니다. 이 확인은 `IntegrationTest`를 상속하지 않고 dev 접속 정보로 실제 클라이언트와 서명기를 사용합니다. **확인 후 삭제하고 커밋하지 않습니다.**
 
 ```java
 // 임시 확인용. dev R2 값을 OS 환경 변수로 주입한 뒤 실행하고, 확인 후 삭제한다.
