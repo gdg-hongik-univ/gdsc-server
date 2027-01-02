@@ -5,7 +5,7 @@ import static com.gdschongik.gdsc.global.common.constant.StorageConstant.*;
 import com.gdschongik.gdsc.domain.common.model.SemesterType;
 import com.gdschongik.gdsc.domain.common.vo.ObjectKey;
 import com.gdschongik.gdsc.domain.common.vo.Semester;
-import com.gdschongik.gdsc.domain.image.dao.ImageRepository;
+import com.gdschongik.gdsc.domain.image.application.ImageService;
 import com.gdschongik.gdsc.domain.image.dto.request.ImageUploadUrlRequest;
 import com.gdschongik.gdsc.domain.image.dto.response.ImageUploadUrlResponse;
 import com.gdschongik.gdsc.domain.member.domain.Member;
@@ -19,7 +19,6 @@ import com.gdschongik.gdsc.domain.projecttrack.dto.request.ProjectTrackCreateReq
 import com.gdschongik.gdsc.domain.projecttrack.dto.response.ProjectTrackResponse;
 import com.gdschongik.gdsc.domain.projecttrack.dto.response.ProjectTrackSemesterResponse;
 import com.gdschongik.gdsc.global.util.MemberUtil;
-import com.gdschongik.gdsc.infra.storage.client.R2StorageClient;
 import com.gdschongik.gdsc.infra.storage.dto.PresignedUrlDto;
 import com.gdschongik.gdsc.infra.storage.key.ObjectKeyGenerator;
 import java.util.List;
@@ -35,11 +34,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProjectTrackService {
 
     private final ProjectTrackRepository projectTrackRepository;
-    private final ImageRepository imageRepository;
     private final MemberUtil memberUtil;
     private final MemberValidator memberValidator;
     private final ObjectKeyGenerator objectKeyGenerator;
-    private final R2StorageClient r2StorageClient;
+    private final ImageService imageService;
 
     @Transactional
     public void createProjectTrack(ProjectTrackCreateRequest request) {
@@ -87,10 +85,8 @@ public class ProjectTrackService {
         memberValidator.validateAdminPermission(currentMember.getManageRole());
 
         ObjectKey objectKey = objectKeyGenerator.generate(PROJECT_OBJECT_KEY_PREFIX);
-        PresignedUrlDto upload = r2StorageClient.generateUploadUrl(objectKey, request.contentType());
-
         ProjectImage projectImage = ProjectImage.createPending(objectKey);
-        imageRepository.save(projectImage);
+        PresignedUrlDto upload = imageService.createUploadUrl(projectImage, request.contentType());
 
         log.info("[ProjectTrackService] 프로젝트 이미지 업로드 URL 발급: imageId={}", projectImage.getId());
 
